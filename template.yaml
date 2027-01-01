@@ -1,0 +1,227 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Portfolio Watch checks my public projects every morning.
+
+Parameters:
+  NotificationEmail:
+    Type: String
+    NoEcho: true
+    Description: Gets a message when the monitoring stops. Never written in the repository.
+
+Resources:
+  History:
+    Type: AWS::S3::Bucket
+    # A stack with history in it refuses to be deleted. Export first, then empty the bucket.
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  HistoryPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref History
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyEncryptedConnections
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt History.Arn, !Sub "${History.Arn}/*"]
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  # Microsoft Fabric is outside AWS and needs a key. This user can read the history, nothing else.
+  # The key itself is made with fabric/connect.py and is never shown.
+  FabricReader:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: read-history
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${History.Arn}/runs/*"
+              - Effect: Allow
+                Action: [s3:ListBucket, s3:GetBucketLocation]
+                Resource: !GetAtt History.Arn
+
+  State:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 30
+
+  WatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: watch
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub "${History.Arn}/runs/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt History.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem]
+                Resource: !GetAtt State.Arn
+              - Effect: Allow
+                Action: ssm:GetParametersByPath
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/portfolio-watch"
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+
+  Watch:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Architectures: [arm64]
+      CodeUri: src/
+      Handler: portfolio_watch.lambda_handler.handler
+      Role: !GetAtt WatchRole.Arn
+      MemorySize: 256
+      Timeout: 600 # shorter than the 20 minutes that the lock lasts
+      LoggingConfig:
+        LogGroup: !Ref Logs
+      Environment:
+        Variables:
+          BUCKET: !Ref History
+          TABLE: !Ref State
+
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: start
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Watch.Arn
+
+  EveryMorning:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(30 6 * * ? *)
+      ScheduleExpressionTimezone: Europe/Oslo
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !GetAtt Watch.Arn
+        RoleArn: !GetAtt ScheduleRole.Arn
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref NotificationEmail
+
+  MonitoringStopped:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: No run of Portfolio Watch has completed for 26 hours. Look at the log of the Lambda function.
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      EvaluationPeriods: 26
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+      Metrics:
+        # Without FILL, CloudWatch looks further back for real numbers and the alarm comes late.
+        - Id: filled
+          Expression: FILL(completed, 0)
+          Label: Completed runs per hour
+        - Id: completed
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: PortfolioWatch
+              MetricName: CompletedRuns
+
+  DeliveryFailed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Jira or Confluence did not accept everything. It is saved and sent in the next run. If this repeats, check the keys with "portfolio-watch access".
+      Namespace: PortfolioWatch
+      MetricName: DeliveryProblems
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+  CostWarning:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 1
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+
+Outputs:
+  Bucket:
+    Value: !Ref History
+  Table:
+    Value: !Ref State
+  Function:
+    Value: !Ref Watch
+  FabricUser:
+    Value: !Ref FabricReader

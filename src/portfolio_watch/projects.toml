@@ -1,0 +1,78 @@
+# What Portfolio Watch checks. Add a project here; no code change is needed.
+#
+# workflow      the GitHub Actions file whose latest finished run on `branch` must be green
+# must_contain  text that must be in the HTML, so an empty or wrong page is caught
+# check_assets  also request the page's own scripts and stylesheets. Used for the React
+#               pages, whose HTML looks fine even when the JavaScript is missing.
+
+[settings]
+owner = "KristofferM1996"
+retry_delays_seconds = [30, 90]
+# If a page does not answer, these tell whether our own connection works. One answer is enough.
+control_urls = [
+    "https://www.gstatic.com/generate_204",
+    "https://www.cloudflare.com/cdn-cgi/trace",
+]
+unknown_runs_before_issue = 2
+
+[[projects]]
+name = "agent-office"
+workflow = "tests.yml"
+
+[[projects]]
+name = "agent-task-board"
+workflow = "tests.yml"
+
+[[projects]]
+name = "chess-review"
+workflow = "ci.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/chess-review/"
+must_contain = "<title>Chess Review"
+check_assets = true
+
+[[projects]]
+name = "football-ratings"
+workflow = "checks.yml"
+[[projects.pages]]
+id = "archive"
+url = "https://kristofferm1996.github.io/football-ratings/"
+must_contain = "The upset archive</title>"
+[[projects.pages]]
+id = "results"
+url = "https://kristofferm1996.github.io/football-ratings/results.html"
+must_contain = "Elo against recent form</title>"
+
+[[projects]]
+name = "fpl-assistant"
+workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/fpl-assistant/"
+must_contain = "<h1>FPL Assistant</h1>"
+
+[[projects]]
+name = "fpl-reminder"
+workflow = "tests.yml"
+
+[[projects]]
+name = "offboarding-bot"
+workflow = "tests.yml"
+
+[[projects]]
+name = "order-sync"
+workflow = "tests.yml"
+
+[[projects]]
+name = "pdf-mail-merge"
+workflow = "tests.yml"
+
+[[projects]]
+name = "play-kristoffer"
+workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/play-kristoffer/"
+must_contain = "<title>Play Kristoffer</title>"
+check_assets = true

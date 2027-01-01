@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "portfolio-watch"
+version = "0.1.0"
+description = "Checks my public projects every day, keeps one Jira issue per failure and a Confluence status page"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.optional-dependencies]
+local = ["keyring>=25"]
+aws = ["boto3[crt]>=1.41"]
+dev = ["moto[dynamodb,s3,ssm]>=5", "cfn-lint>=1", "pytest>=9", "pytest-xdist>=3.6", "ruff>=0.15"]
+
+[project.scripts]
+portfolio-watch = "portfolio_watch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+portfolio_watch = ["projects.toml", "runbooks/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
