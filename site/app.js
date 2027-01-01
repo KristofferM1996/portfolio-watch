@@ -5,9 +5,9 @@ const make = (tag, text, className) => { const e = document.createElement(tag); 
 const OK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 9.5 10 3"/></svg>';
 const BROKEN = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 const PROJECTS = {
-  'agent-office': ['tests'], 'agent-task-board': ['tests'], 'chess-review': ['tests', 'page/home'],
+  'agent-office': ['tests', 'page/home'], 'agent-task-board': ['tests', 'page/home'], 'chess-review': ['tests', 'page/home'],
   'football-ratings': ['tests', 'page/archive', 'page/results'], 'fpl-assistant': ['tests', 'page/home'],
-  'fpl-reminder': ['tests'], 'offboarding-bot': ['tests'], 'order-sync': ['tests'], 'pdf-mail-merge': ['tests'],
+  'fpl-reminder': ['tests', 'page/home'], 'offboarding-bot': ['tests', 'page/home'], 'order-sync': ['tests', 'page/home'], 'pdf-mail-merge': ['tests', 'page/home'],
   'play-kristoffer': ['tests', 'page/home'],
 };
 const broken = new Set(['fpl-assistant/page/home']);
@@ -51,7 +51,7 @@ function explain(now, trouble) {
   if (closed.length) return [`It works again, and ${list(closed)} ${closed.length === 1 ? 'is' : 'are'} closed.`, open.length ? `${list(open)} ${open.length === 1 ? 'is' : 'are'} still open.` : 'No one had to remember to close it.', open.length ? '' : 'Try something else: break a few more, or take the program offline for two mornings.'];
   if (created.length) return [`${plural(created.length, 'failure')}, ${plural(created.length, 'issue')}.`, 'Open an issue in Jira below to read what it says. Run another morning without fixing anything, and it gets a comment instead of a new issue.'];
   if (open.length) return [`Still failing. Still ${plural(open.length, 'issue')}.`, 'An open issue gets one comment a day, and never a copy.', 'Fix the check by pressing it again, and run the next morning.'];
-  return ['15 of 15 checks are OK.', 'There is nothing to report, so Jira hears nothing.', 'Break something and run the next morning.'];
+  return ['21 of 21 checks are OK.', 'There is nothing to report, so Jira hears nothing.', 'Break something and run the next morning.'];
 }
 
 function callText(c) {

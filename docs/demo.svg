@@ -9,16 +9,16 @@
 <text x="28" y="132" font-size="18" fill="#DCE6F2" xml:space="preserve"></text>
 <text x="28" y="159" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-01  Everything works</text>
 <text x="28" y="186" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-02  The page returns 404, and the answer from Jira is lost</text>
-<text x="28" y="213" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: chess-review/page/home: page answers with an error [open, 0 comments]</text>
+<text x="28" y="213" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: agent-office/page/home: page answers with an error [open, 0 comments]</text>
 <text x="28" y="240" font-size="18" fill="#9FB4CC" xml:space="preserve">            waits for the next run: POST /rest/api/3/issue: no answer</text>
 <text x="28" y="267" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-03  Still 404, and Jira is down</text>
-<text x="28" y="294" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: chess-review/page/home: page answers with an error [open, 0 comments]</text>
+<text x="28" y="294" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: agent-office/page/home: page answers with an error [open, 0 comments]</text>
 <text x="28" y="321" font-size="18" fill="#9FB4CC" xml:space="preserve">            waits for the next run: POST /rest/api/3/search/jql: no answer</text>
 <text x="28" y="348" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-04  Still 404, and Jira is back</text>
-<text x="28" y="375" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: chess-review/page/home: page answers with an error [open, 2 comments]</text>
+<text x="28" y="375" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: agent-office/page/home: page answers with an error [open, 2 comments]</text>
 <text x="28" y="402" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-05  The page works again</text>
-<text x="28" y="429" font-size="18" fill="#6FD3A3" xml:space="preserve">            DEMO-1: chess-review/page/home: page answers with an error [closed, 3 comments]</text>
+<text x="28" y="429" font-size="18" fill="#6FD3A3" xml:space="preserve">            DEMO-1: agent-office/page/home: page answers with an error [closed, 3 comments]</text>
 <text x="28" y="456" font-size="18" fill="#DCE6F2" xml:space="preserve"></text>
 <text x="28" y="483" font-size="18" fill="#DCE6F2" xml:space="preserve">Issues made: 1. Still open: 0.</text>
-<text x="28" y="510" font-size="18" fill="#6FD3A3" xml:space="preserve">Status page: DEMO DATA. Nothing on this page was measured. 15 of 15 checks OK</text>
+<text x="28" y="510" font-size="18" fill="#6FD3A3" xml:space="preserve">Status page: DEMO DATA. Nothing on this page was measured. 21 of 21 checks OK</text>
 </svg>

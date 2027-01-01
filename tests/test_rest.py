@@ -64,10 +64,10 @@ def test_demo_is_labelled(capsys):
     assert "DEMO-1" in output and "DEMO-2" not in output
 
 
-def test_real_config_has_the_ten_projects_and_five_pages():
+def test_real_config_has_the_ten_projects_and_eleven_pages():
     config = load_config(DEFAULT_CONFIG)
     assert len(config.projects) == 10
-    assert sum(len(p.pages) for p in config.projects) == 5
+    assert sum(len(p.pages) for p in config.projects) == 11
 
 
 @pytest.mark.parametrize(

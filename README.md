@@ -1,4 +1,4 @@
-![Portfolio Watch. Ten projects, checked every morning. 15 of 15 checks OK on 1 January 2027.](docs/banner.svg)
+![Portfolio Watch. Ten projects, checked every morning. 21 of 21 checks OK on 1 January 2027.](docs/banner.svg)
 
 [![Tests](https://github.com/KristofferM1996/portfolio-watch/actions/workflows/tests.yml/badge.svg)](https://github.com/KristofferM1996/portfolio-watch/actions/workflows/tests.yml)
 
@@ -26,7 +26,7 @@ running in the browser with a stand-in for Jira and Confluence.
 <table>
 <tr><th width="50%">Confluence, updated after every run</th><th width="50%">Jira, one issue per failure</th></tr>
 <tr>
-<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"></td>
+<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the six newest web pages were added. It now shows 21 checks.</td>
 <td valign="top"><img src="docs/jira-issue.png" alt="An issue in Jira with the error, the address and a link to a runbook"><br><br>From a trial with a page that does not exist. The program opened the issue, and closed it when the page was back.</td>
 </tr>
 </table>

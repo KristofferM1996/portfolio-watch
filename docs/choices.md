@@ -55,7 +55,7 @@ The trial also found a bug that the fakes could not: the Confluence editor swaps
 status badge when a page is saved, so the program believed that a person had changed the text. It is
 fixed, and the test now does what the real editor does.
 
-On AWS, a run took five seconds and all 15 checks were OK. The scheduler then started three runs in a
+On AWS, a run took five seconds and all 15 checks at the time were OK. The scheduler then started three runs in a
 row by itself, five minutes apart on the same night, and all were OK. The alarm rule was tested with minutes
 instead of hours: five minutes after the last run, AWS sent the e-mail.
 

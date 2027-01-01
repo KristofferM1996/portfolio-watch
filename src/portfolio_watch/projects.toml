@@ -2,8 +2,8 @@
 #
 # workflow      the GitHub Actions file whose latest finished run on `branch` must be green
 # must_contain  text that must be in the HTML, so an empty or wrong page is caught
-# check_assets  also request the page's own scripts and stylesheets. Used for the React
-#               pages, whose HTML looks fine even when the JavaScript is missing.
+# check_assets  also request the page's own scripts and stylesheets. Used for pages that
+#               need JavaScript: their HTML looks fine even when the script is missing.
 
 [settings]
 owner = "KristofferM1996"
@@ -18,10 +18,20 @@ unknown_runs_before_issue = 2
 [[projects]]
 name = "agent-office"
 workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/agent-office/"
+must_contain = "<title>Agent Office</title>"
+check_assets = true
 
 [[projects]]
 name = "agent-task-board"
 workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/agent-task-board/"
+must_contain = "<title>Agent Task Board</title>"
+check_assets = true
 
 [[projects]]
 name = "chess-review"
@@ -55,18 +65,38 @@ must_contain = "<h1>FPL Assistant</h1>"
 [[projects]]
 name = "fpl-reminder"
 workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/fpl-reminder/"
+must_contain = "<title>FPL Reminder"
+check_assets = true
 
 [[projects]]
 name = "offboarding-bot"
 workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/offboarding-bot/"
+must_contain = "<title>Offboarding Bot"
+check_assets = true
 
 [[projects]]
 name = "order-sync"
 workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/order-sync/"
+must_contain = "<title>Order Sync</title>"
+check_assets = true
 
 [[projects]]
 name = "pdf-mail-merge"
 workflow = "tests.yml"
+[[projects.pages]]
+id = "home"
+url = "https://kristofferm1996.github.io/pdf-mail-merge/"
+must_contain = "<title>PDF Mail Merge"
+check_assets = true
 
 [[projects]]
 name = "play-kristoffer"
