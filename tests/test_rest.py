@@ -120,6 +120,7 @@ def test_nothing_private_in_the_files_that_will_be_public():
         ".pytest_cache",
         ".ruff_cache",
         "__pycache__",
+        "pyodide",  # downloaded by build_demo.py, which checks its checksum
     }
     # A virtual environment can have any name, and is never uploaded
     skip |= {found.parent.name for found in ROOT.glob("*/pyvenv.cfg")}

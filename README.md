@@ -6,10 +6,15 @@ I have ten public projects, and they can stop working without me noticing. Portf
 them every morning, opens a Jira issue when something breaks, closes it when it is fixed, and keeps a
 status page up to date. If the monitoring itself stops, I get an e-mail.
 
+## [Break one of my projects in your browser](https://kristofferm1996.github.io/portfolio-watch/)
+
+Choose what fails, run the next morning and see what lands in Jira. It is the real Python program,
+running in the browser with a stand-in for Jira and Confluence.
+
 - **It runs for real.** Every morning on AWS, against real websites, Jira and Confluence.
 - **It is safe to leave alone.** No duplicate issues, no lost results and no overwritten notes, also
   when Jira or Confluence is down.
-- **Anyone can try it.** The demo and all 136 tests run without accounts or keys.
+- **Anyone can try it.** The demo and all 142 tests run without accounts or keys.
 
 ## What it looks like
 
@@ -58,6 +63,7 @@ portfolio-watch demo            # one failure from start to closed issue, with m
 portfolio-watch check           # check the real sites, save nothing
 portfolio-watch run             # real checks, fake Jira and Confluence, saved in data/
 portfolio-watch heartbeat       # exit code 1 if no run has completed for 26 hours
+python scripts/build_demo.py --serve   # the web page, on your own PC
 pytest
 ```
 

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portfolio Watch: break one of my projects</title>
+<meta name="description" content="Break a project, move to the next morning and see one Jira issue. The real Python program runs in your browser.">
+<meta property="og:title" content="Portfolio Watch: break one of my projects">
+<meta property="og:description" content="Break a project, move to the next morning and see one Jira issue. The real Python program runs in your browser.">
+<meta property="og:image" content="https://kristofferm1996.github.io/portfolio-watch/preview.png">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Break one of my projects.</h1>
+    <p>Portfolio Watch checks ten projects every morning and opens a Jira issue when something fails. Here you decide what fails. Nothing real gets hurt.</p>
+  </div>
+  <a href="https://github.com/KristofferM1996/portfolio-watch">See the code on GitHub</a>
+</header>
+<main>
+  <form id="controls">
+    <section aria-labelledby="h1">
+      <h2 id="h1">Press a check to break it</h2>
+      <ul id="projects"></ul>
+    </section>
+    <fieldset>
+      <legend>What else goes wrong this morning?</legend>
+      <label><input type="radio" name="trouble" value=""><span>Nothing</span></label>
+      <label><input type="radio" name="trouble" value="lost" checked><span>Jira's answer gets lost</span></label>
+      <label><input type="radio" name="trouble" value="jira"><span>Jira is down</span></label>
+      <label><input type="radio" name="trouble" value="offline"><span>The program is offline</span></label>
+    </fieldset>
+  </form>
+  <div id="outcome">
+    <section id="verdict" aria-live="polite">
+      <p id="day">Before the first morning</p>
+      <h2 id="headline">A website is down, and Jira's answer will get lost.</h2>
+      <p id="why">A simple program would try again and make two issues. Run the first morning to see what this one does.</p>
+      <p id="next" hidden></p>
+      <button id="run" form="controls" disabled>Starting Python…</button>
+    </section>
+    <section id="jira" aria-labelledby="h2">
+      <h2 id="h2">Jira <span id="count">no issues</span></h2>
+      <div class="board">
+        <div><h3>To do</h3><div id="todo"></div></div>
+        <div><h3>Done</h3><div id="done"></div></div>
+      </div>
+    </section>
+    <section id="log" aria-labelledby="h3" hidden>
+      <h2 id="h3">Between the program and Jira this morning</h2>
+      <ol id="calls"></ol>
+    </section>
+  </div>
+  <section id="status" aria-labelledby="h4" hidden>
+    <h2 id="h4">The status page it writes in Confluence <span id="stale" hidden>not updated this morning</span></h2>
+    <div id="page"></div>
+  </section>
+</main>
+<footer>
+  <p><strong>This is the real Python program, running in your browser.</strong> The websites, Jira and Confluence are the same stand-ins that the tests use, and the dates are made up. The waiting time between attempts is skipped.</p>
+  <p>The real one runs every morning on AWS. <a href="https://github.com/KristofferM1996/portfolio-watch#what-it-looks-like">See the real Jira, Confluence and Fabric pages</a></p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
