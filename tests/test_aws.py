@@ -138,7 +138,7 @@ def test_command_copies_keys_without_showing_them(cloud, monkeypatch, capsys):
 def test_handler_saves_reports_and_shows_no_secrets(cloud, capsys):
     aws.save_keys(boto3.client("ssm"), ACCOUNT, "GITHUB-KEY")
     internet = Internet()
-    assert invoke(internet) == {"started": True, "checks": 23, "not_ok": 0, "problems": 0}
+    assert invoke(internet) == {"started": True, "checks": 24, "not_ok": 0, "problems": 0}
     internet.atlassian.down = {"jira", "confluence"}
     internet.web.answers["https://kristofferm1996.github.io/fpl-assistant/"] = Response(404)
     result = invoke(internet)

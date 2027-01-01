@@ -12,7 +12,7 @@ fixed, and keeps a status page up to date. If the monitoring itself stops, I get
 Choose what fails, run the next morning and see what lands in Jira. It is the real Python program,
 running in the browser with a stand-in for Jira and Confluence.
 
-![Portfolio Watch. Eleven projects, checked every morning. 23 of 23 checks OK on 1 January 2027.](docs/banner.svg)
+![Portfolio Watch. Eleven projects, checked every morning. 24 of 24 checks OK on 1 January 2027.](docs/banner.svg)
 
 `Python` · `AWS Lambda` · `S3` · `DynamoDB` · `Jira` · `Confluence` · `Microsoft Fabric` · `GitHub Actions`
 
@@ -31,7 +31,7 @@ running in the browser with a stand-in for Jira and Confluence.
 <table>
 <tr><th width="50%">Confluence, updated after every run</th><th width="50%">Jira, one issue per failure</th></tr>
 <tr>
-<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the newest web pages were added. It now shows 23 checks.</td>
+<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the newest web pages were added. It now shows 24 checks.</td>
 <td valign="top"><img src="docs/jira-issue.png" alt="An issue in Jira with the error, the address and a link to a runbook"><br><br>From a trial with a page that does not exist. The program opened the issue, and closed it when the page was back.</td>
 </tr>
 </table>
@@ -117,4 +117,4 @@ is fixed and tested.
   so an error inside the JavaScript is not found.
 - Only the first megabyte of a page is read.
 
-The code was written with AI coding agents. I decide what to build, review it and test it.
+The code was written with AI coding agents. I decide what to build, review it and test it. [MIT licence](LICENSE).

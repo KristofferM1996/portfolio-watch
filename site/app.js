@@ -7,7 +7,7 @@ const BROKEN = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 
 const PROJECTS = {
   'agent-office': ['tests', 'page/home'], 'agent-task-board': ['tests', 'page/home'], 'chess-review': ['tests', 'page/home'],
   'football-ratings': ['tests', 'page/archive', 'page/results'], 'fpl-assistant': ['tests', 'page/home'],
-  'fpl-reminder': ['tests', 'page/home'], 'hire-kristoffer': ['page/home', 'page/service'],
+  'fpl-reminder': ['tests', 'page/home'], 'hire-kristoffer': ['tests', 'page/home', 'page/service'],
   'offboarding-bot': ['tests', 'page/home'], 'order-sync': ['tests', 'page/home'], 'pdf-mail-merge': ['tests', 'page/home'],
   'play-kristoffer': ['tests', 'page/home'],
 };
@@ -52,7 +52,7 @@ function explain(now, trouble) {
   if (closed.length) return [`It works again, and ${list(closed)} ${closed.length === 1 ? 'is' : 'are'} closed.`, open.length ? `${list(open)} ${open.length === 1 ? 'is' : 'are'} still open.` : 'No one had to remember to close it.', open.length ? '' : 'Try something else: break a few more, or take the program offline for two mornings.'];
   if (created.length) return [`${plural(created.length, 'failure')}, ${plural(created.length, 'issue')}.`, 'Open an issue in Jira below to read what it says. Run another morning without fixing anything, and it gets a comment instead of a new issue.'];
   if (open.length) return [`Still failing. Still ${plural(open.length, 'issue')}.`, 'An open issue gets one comment a day, and never a copy.', 'Fix the check by pressing it again, and run the next morning.'];
-  return ['23 of 23 checks are OK.', 'There is nothing to report, so Jira hears nothing.', 'Break something and run the next morning.'];
+  return ['24 of 24 checks are OK.', 'There is nothing to report, so Jira hears nothing.', 'Break something and run the next morning.'];
 }
 
 function callText(c) {

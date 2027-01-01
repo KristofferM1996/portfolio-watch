@@ -6,7 +6,7 @@
 <rect x="36" y="182" width="220" height="128" rx="10" fill="#FFFFFF" stroke="#D5DDE6" stroke-width="1.5"/>
 <text x="56" y="216" font-size="19" fill="#16243A" font-weight="700" text-anchor="start">My eleven projects</text>
 <text x="56" y="242" font-size="15" fill="#5A6B80" font-weight="400" text-anchor="start">13 web addresses</text>
-<text x="56" y="264" font-size="15" fill="#5A6B80" font-weight="400" text-anchor="start">10 test runs on GitHub</text>
+<text x="56" y="264" font-size="15" fill="#5A6B80" font-weight="400" text-anchor="start">11 test runs on GitHub</text>
 <rect x="346" y="182" width="250" height="128" rx="10" fill="#E6EFFB" stroke="#2563B8" stroke-width="1.5"/>
 <text x="366" y="216" font-size="19" fill="#16243A" font-weight="700" text-anchor="start">Lambda, 06:30</text>
 <text x="366" y="242" font-size="15" fill="#5A6B80" font-weight="400" text-anchor="start">Checks, tries again,</text>

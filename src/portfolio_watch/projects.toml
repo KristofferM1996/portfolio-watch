@@ -74,7 +74,7 @@ check_assets = true
 
 [[projects]]
 name = "hire-kristoffer"
-workflow = ""
+workflow = "tests.yml"
 [[projects.pages]]
 id = "home"
 url = "https://hire-web-dbgxgxm4la-ew.a.run.app/"
