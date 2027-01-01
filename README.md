@@ -1,15 +1,20 @@
-![Portfolio Watch. Eleven projects, checked every morning. 23 of 23 checks OK on 1 January 2027.](docs/banner.svg)
+# Portfolio Watch
 
 [![Tests](https://github.com/KristofferM1996/portfolio-watch/actions/workflows/tests.yml/badge.svg)](https://github.com/KristofferM1996/portfolio-watch/actions/workflows/tests.yml)
 
-I have eleven public projects, and they can stop working without me noticing. Portfolio Watch checks
-them every morning, opens a Jira issue when something breaks, closes it when it is fixed, and keeps a
-status page up to date. If the monitoring itself stops, I get an e-mail.
+**Checks my eleven other projects every morning, and opens a Jira issue when one of them stops working.**
+
+My projects can stop working without me noticing. Portfolio Watch closes the issue when the problem is
+fixed, and keeps a status page up to date. If the monitoring itself stops, I get an e-mail.
 
 ## [Break one of my projects in your browser](https://kristofferm1996.github.io/portfolio-watch/)
 
 Choose what fails, run the next morning and see what lands in Jira. It is the real Python program,
 running in the browser with a stand-in for Jira and Confluence.
+
+![Portfolio Watch. Eleven projects, checked every morning. 23 of 23 checks OK on 1 January 2027.](docs/banner.svg)
+
+`Python` · `AWS Lambda` · `S3` · `DynamoDB` · `Jira` · `Confluence` · `Microsoft Fabric` · `GitHub Actions`
 
 - **It runs for real.** Every morning on AWS, against real websites, Jira and Confluence.
 - **It is safe to leave alone.** No duplicate issues, no lost results and no overwritten notes, also
@@ -74,7 +79,7 @@ The projects are listed in [projects.toml](src/portfolio_watch/projects.toml).
 [Set it up for real](docs/setup.md): connect Jira and Confluence, deploy to AWS, build the Fabric
 report, move the history to a new account, and delete everything again.
 
-## Choices that matter
+## Choices worth explaining
 
 | Choice | Why |
 |---|---|
@@ -97,7 +102,7 @@ The trial against the real services found a bug that the fakes could not: the Co
 changes the markup when a page is saved, and the program took that for text written by a person. It
 is fixed and tested.
 
-## Limitations
+## Limits
 
 - The fakes follow Atlassian's documentation and what I saw in the trial above. They are not proof
   that the real services always agree.
@@ -112,6 +117,4 @@ is fixed and tested.
   so an error inside the JavaScript is not found.
 - Only the first megabyte of a page is read.
 
-## How it was made
-
-The code is written with AI agents. I decide what to build, review it and test it.
+The code was written with AI coding agents. I decide what to build, review it and test it.
