@@ -153,3 +153,24 @@ def test_a_page_id_that_jira_cannot_use_as_a_label_is_refused(tmp_path):
     path.write_text(text.replace(first[0], 'id = "front page"', 1), encoding="utf-8")
     with pytest.raises(ValueError, match="front page"):
         load_config(path)
+
+
+def test_a_project_without_tests_on_github_gets_only_its_pages(world):
+    page = Page("home", "https://example.com/", "hi")
+    config = Config("me", (), (Project("quiet", "", pages=(page,)),))
+    assert set(results(world, config=config, web=FakeWeb(config))) == {"quiet/page/home"}
+
+
+def test_a_project_with_nothing_to_check_is_refused(tmp_path):
+    (tmp_path / "bad.toml").write_text(
+        """[settings]
+owner = "me"
+control_urls = []
+retry_delays_seconds = []
+[[projects]]
+name = "empty"
+workflow = ""
+"""
+    )
+    with pytest.raises(ValueError, match="nothing to check"):
+        load_config(tmp_path / "bad.toml")

@@ -147,7 +147,8 @@ def build_checks(config: Config, http: Transport, github_token: str | None = Non
     checks = []
     for project in config.projects:
         checks += [_page_check(http, config, project, page) for page in project.pages]
-        checks.append(_ci_check(http, config, project, github_token))
+        if project.workflow:
+            checks.append(_ci_check(http, config, project, github_token))
     return checks
 
 

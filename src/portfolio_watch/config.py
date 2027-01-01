@@ -47,6 +47,8 @@ def load_config(path: Path) -> Config:
     if len(set(names)) != len(names):
         raise ValueError("a project is listed twice")
     for project in config.projects:
+        if not project.workflow and not project.pages:
+            raise ValueError(f"{project.name}: nothing to check")
         ids = [page.id for page in project.pages]
         if len(set(ids)) != len(ids):
             raise ValueError(f"{project.name}: two pages share an id")

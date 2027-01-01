@@ -64,10 +64,10 @@ def test_demo_is_labelled(capsys):
     assert "DEMO-1" in output and "DEMO-2" not in output
 
 
-def test_real_config_has_the_ten_projects_and_eleven_pages():
+def test_real_config_has_eleven_projects_and_thirteen_pages():
     config = load_config(DEFAULT_CONFIG)
-    assert len(config.projects) == 10
-    assert sum(len(p.pages) for p in config.projects) == 11
+    assert len(config.projects) == 11
+    assert sum(len(p.pages) for p in config.projects) == 13
 
 
 @pytest.mark.parametrize(
@@ -76,6 +76,7 @@ def test_real_config_has_the_ten_projects_and_eleven_pages():
         ('id = "archive"', 'id = "results"'),
         ('name = "order-sync"', 'name = "fpl-assistant"'),
         ("must_contain =", "must_contian ="),
+        ('name = "order-sync"\nworkflow = "tests.yml"', 'name = "order-sync"'),
         ("https://kristofferm1996.github.io/fpl", "http://kristofferm1996.github.io/fpl"),
     ],
 )

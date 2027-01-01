@@ -72,7 +72,7 @@ def _project_rows(results: list[dict], runs: list[dict]) -> list[list[str]]:
         name = _link(r["url"], page or kind)
         cells[kind] += f"<p>{_badge(r['status'])} {name} {measured}</p>"
     return [
-        [f"<strong>{escape(project)}</strong>", cells["tests"], cells["page"]]
+        [f"<strong>{escape(project)}</strong>", cells["tests"] or "None on GitHub", cells["page"]]
         for project, cells in rows.items()
     ]
 

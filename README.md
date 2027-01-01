@@ -1,8 +1,8 @@
-![Portfolio Watch. Ten projects, checked every morning. 21 of 21 checks OK on 1 January 2027.](docs/banner.svg)
+![Portfolio Watch. Eleven projects, checked every morning. 23 of 23 checks OK on 1 January 2027.](docs/banner.svg)
 
 [![Tests](https://github.com/KristofferM1996/portfolio-watch/actions/workflows/tests.yml/badge.svg)](https://github.com/KristofferM1996/portfolio-watch/actions/workflows/tests.yml)
 
-I have ten public projects, and they can stop working without me noticing. Portfolio Watch checks
+I have eleven public projects, and they can stop working without me noticing. Portfolio Watch checks
 them every morning, opens a Jira issue when something breaks, closes it when it is fixed, and keeps a
 status page up to date. If the monitoring itself stops, I get an e-mail.
 
@@ -14,7 +14,7 @@ running in the browser with a stand-in for Jira and Confluence.
 - **It runs for real.** Every morning on AWS, against real websites, Jira and Confluence.
 - **It is safe to leave alone.** No duplicate issues, no lost results and no overwritten notes, also
   when Jira or Confluence is down.
-- **Anyone can try it.** The demo and all 142 tests run without accounts or keys.
+- **Anyone can try it.** The demo and all 145 tests run without accounts or keys.
 
 ## What it looks like
 
@@ -26,7 +26,7 @@ running in the browser with a stand-in for Jira and Confluence.
 <table>
 <tr><th width="50%">Confluence, updated after every run</th><th width="50%">Jira, one issue per failure</th></tr>
 <tr>
-<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the six newest web pages were added. It now shows 21 checks.</td>
+<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the newest web pages were added. It now shows 23 checks.</td>
 <td valign="top"><img src="docs/jira-issue.png" alt="An issue in Jira with the error, the address and a link to a runbook"><br><br>From a trial with a page that does not exist. The program opened the issue, and closed it when the page was back.</td>
 </tr>
 </table>

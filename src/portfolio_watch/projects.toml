@@ -1,6 +1,7 @@
 # What Portfolio Watch checks. Add a project here; no code change is needed.
 #
-# workflow      the GitHub Actions file whose latest finished run on `branch` must be green
+# workflow      the GitHub Actions file whose latest finished run on `branch` must be green.
+#               "" means that the project has no tests on GitHub
 # must_contain  text that must be in the HTML, so an empty or wrong page is caught
 # check_assets  also request the page's own scripts and stylesheets. Used for pages that
 #               need JavaScript: their HTML looks fine even when the script is missing.
@@ -70,6 +71,20 @@ id = "home"
 url = "https://kristofferm1996.github.io/fpl-reminder/"
 must_contain = "<title>FPL Reminder"
 check_assets = true
+
+[[projects]]
+name = "hire-kristoffer"
+workflow = ""
+[[projects.pages]]
+id = "home"
+url = "https://hire-web-dbgxgxm4la-ew.a.run.app/"
+must_contain = "<title>Should you hire Kristoffer?</title>"
+check_assets = true
+# The Python service behind the page. It also says if it is set up to use Claude. No AI call is made.
+[[projects.pages]]
+id = "service"
+url = "https://hire-web-dbgxgxm4la-ew.a.run.app/api/portfolio"
+must_contain = '"claude":true'
 
 [[projects]]
 name = "offboarding-bot"

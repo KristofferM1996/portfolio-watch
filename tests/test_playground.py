@@ -39,7 +39,7 @@ def test_red_tests_and_a_broken_page_are_two_issues(watch):
         f"{PAGE}: page answers with an error",
         "order-sync/tests: tests are red",
     }
-    assert "19 of 21 checks OK" in day["page"]
+    assert "21 of 23 checks OK" in day["page"]
 
 
 def test_a_dead_connection_is_not_blamed_on_the_projects(watch):
