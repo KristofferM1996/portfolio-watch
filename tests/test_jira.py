@@ -1,6 +1,7 @@
 """The whole run against the fake Jira, with the failures that are hard to get right."""
 
 import re
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -9,7 +10,8 @@ from conftest import PAGE
 
 from portfolio_watch import checks
 from portfolio_watch.http import NetworkError, Response
-from portfolio_watch.incidents import FAILURES, KEEP_FIXED, forget_old
+from portfolio_watch.incidents import FAILURES, KEEP_FIXED, KEEP_WAITING, forget_old
+from portfolio_watch.jira import document
 from portfolio_watch.store import LocalStore
 
 SOURCE = Path(checks.__file__)
@@ -311,3 +313,132 @@ def test_a_failure_that_changes_the_same_day_gives_a_comment(world):
     (key,) = world.issues
     assert len(world.comments(key)) == 1
     assert "page has the wrong content" in world.comments(key)[0]
+
+
+@pytest.mark.parametrize("first_ever", [True, False])
+def test_a_failure_saved_right_before_a_crash_is_not_overlooked(world, first_ever):
+    class Crash(BaseException):
+        pass
+
+    class CrashingStore(LocalStore):
+        """Dies after the result is saved, and before anything is decided about it."""
+
+        saved = False
+
+        def save_run(self, run):
+            super().save_run(run)
+            self.saved = True
+
+        def load_runs(self, *limit):
+            if self.saved:
+                raise Crash
+            return super().load_runs(*limit)
+
+        def load_state(self):
+            if self.saved:
+                raise Crash
+            return super().load_state()
+
+    if not first_ever:
+        world.run()
+    break_page(world)
+    with pytest.raises(Crash):
+        world.run(store=CrashingStore(world.folder))
+    failed_on = f"{world.now:%Y-%m-%d}"
+    fix_page(world)
+    world.run()
+    (issue,) = world.issues.values()
+    assert f"First seen {failed_on}" in str(issue["description"])
+    assert issue["status"] == "done"
+    world.run()
+    assert len(world.issues) == 1
+
+
+def test_old_runs_are_not_reported_when_the_state_is_from_an_older_version(world):
+    break_page(world)
+    world.run()
+    fix_page(world)
+    world.run()
+    state = world.store.load_state()
+    del state["last_run_id"]
+    world.store.save_state(state)
+    world.run()
+    assert list(world.issues) == ["PW-1"]
+
+
+def test_a_short_outage_at_jira_is_over_in_the_same_run(world):
+    world.config = replace(world.config, delivery_retry_seconds=(30,))
+    break_page(world)
+    world.atlassian.down = {"jira", "confluence"}
+    world.slept = type("Sleep", (), {"append": lambda _, s: world.atlassian.down.clear()})()
+    assert world.run().problems == []
+    assert list(world.issues) == ["PW-1"]
+
+
+def test_a_second_attempt_never_makes_a_second_issue(world):
+    world.config = replace(world.config, delivery_retry_seconds=(30, 30))
+    break_page(world)
+    world.atlassian.lose_answer_to = [("POST", "/issue")]
+    world.atlassian.search_is_behind = True
+    assert "waiting to see if the issue exists" in world.run().problems[0]
+    assert list(world.issues) == ["PW-1"]
+
+
+def test_an_expired_key_is_not_tried_again(world):
+    world.config = replace(world.config, delivery_retry_seconds=(30,))
+    atlassian, world.atlassian = world.atlassian, lambda *request: Response(401)
+    assert world.run().problems
+    assert world.slept == []
+    world.atlassian = atlassian
+
+
+@pytest.mark.parametrize("state_lost", [True, False])
+def test_an_issue_that_is_found_again_gets_no_extra_comment_about_the_runbook(world, state_lost):
+    break_page(world)
+    if state_lost:
+        world.run()
+        (world.folder / "state.json").unlink()
+    else:
+        world.atlassian.lose_answer_to = [("POST", "/issue")]
+        world.atlassian.search_is_behind = True
+        world.run()
+        world.atlassian.search_is_behind = False
+    world.run()
+    world.run()
+    assert list(world.issues) == ["PW-1"]
+    assert "is ready" not in "".join(world.comments("PW-1"))
+
+
+def test_months_without_jira_do_not_fill_the_state(world):
+    break_page(world)
+    world.run()
+    world.atlassian.down = {"jira"}
+    for _ in range(KEEP_WAITING + 20):
+        world.run()
+    (incident,) = world.store.load_state()["incidents"]
+    assert len(incident["pending"]) <= KEEP_WAITING + 1
+    assert len(incident["noted"]) == 1
+    fix_page(world)
+    world.atlassian.down = set()
+    world.run()
+    assert world.issues["PW-1"]["status"] == "done"
+    assert "Working again" in world.comments("PW-1")[-1]
+
+
+def test_a_state_that_gets_too_large_is_reported(world, monkeypatch):
+    monkeypatch.setattr("portfolio_watch.run.STATE_WARNING", 100)
+    assert "only room for 400" in world.run().problems[0]
+
+
+def test_an_issue_closed_by_hand_gets_comments_but_stays_closed(world):
+    break_page(world)
+    world.run()
+    world.issues["PW-1"]["status"] = "done"
+    world.run()
+    assert list(world.issues) == ["PW-1"]
+    assert world.issues["PW-1"]["status"] == "done"
+    assert len(world.comments("PW-1")) == 1
+
+
+def test_jira_never_gets_an_empty_text():
+    assert len(document("", "a", ("", "https://a.test/"))["content"]) == 1

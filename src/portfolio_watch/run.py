@@ -1,5 +1,6 @@
 """One complete run: check, save, decide, deliver."""
 
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -14,6 +15,8 @@ from .incidents import apply_results
 from .jira import Jira, deliver
 from .render import status_section
 from .store import Store
+
+STATE_WARNING = 300_000  # bytes. DynamoDB stops at 400 KB
 
 
 @dataclass
@@ -47,20 +50,42 @@ def run_once(
     if not store.acquire_lock(now):
         return Summary(started=False, problems=["Another run is in progress"])
     try:
-        checks = build_checks(config, http, github_token)
+        state = store.load_state()
+        if state.get("last_run_id") is None:
+            # A new or lost state. What was saved before this is history, not something to report.
+            state["last_run_id"] = _newest_id(store)
+            store.save_state(state)
+        checks = build_checks(config, http, github_token, now)
         results = [r.as_dict() for r in run_checks(checks, config.retry_delays_seconds, sleep)]
 
         # Save before talking to Jira or Confluence, so an outage there never loses a result.
-        run = {"run_id": f"{now:%Y%m%dT%H%M%SZ}", "started_at": now.isoformat(), "results": results}
+        run = {
+            "run_id": f"{now:%Y%m%dT%H%M%S%fZ}",
+            "started_at": now.isoformat(),
+            "results": results,
+        }
         store.save_run(run | ({"demo": True} if demo else {}))
-        state = store.load_state()
-        apply_results(state, results, now, config.unknown_runs_before_issue)
+        runs = store.load_runs()
+        # Also what was saved right before a crash, and never looked at.
+        missed = [r for r in runs if state["last_run_id"] < r["run_id"] < run["run_id"]]
+        for saved in [*missed, run]:
+            started = datetime.fromisoformat(saved["started_at"])
+            apply_results(state, saved["results"], started, config.unknown_runs_before_issue)
+            state["last_run_id"] = saved["run_id"]
 
         def checkpoint() -> None:
             store.save_state(state)
 
         checkpoint()
-        problems = _deliver(state, store, jira, confluence, links, now, checkpoint, demo)
+        for delay in (*config.delivery_retry_seconds, None):
+            problems = _deliver(state, runs, jira, confluence, links, now, checkpoint, demo)
+            if delay is None or not any(temporary for _, temporary in problems):
+                break
+            sleep(delay)
+        problems = [text for text, _ in problems]
+        size = len(json.dumps(state, ensure_ascii=False).encode())
+        if size > STATE_WARNING:
+            problems.append(f"The state is {size // 1000} KB, and there is only room for 400")
         state["last_completed_at"] = clock().isoformat()
         checkpoint()
         return Summary(results=results, problems=problems)
@@ -68,18 +93,26 @@ def run_once(
         store.release_lock()
 
 
-def _deliver(state, store, jira, confluence, links, now, checkpoint, demo) -> list[str]:
+def _newest_id(store: Store) -> str:
+    newest = store.load_runs(1)
+    return newest[0]["run_id"] if newest else ""
+
+
+def _deliver(state, runs, jira, confluence, links, now, checkpoint, demo) -> list[tuple[str, bool]]:
+    """Returns what went wrong, and if it can be worth trying again in a moment."""
     problems = []
     try:
         publish_runbooks(confluence, state, links.page)
     except AtlassianError as error:
-        problems.append(str(error))
+        problems.append((str(error), error.temporary))
     problems += deliver(jira, state, now, checkpoint)
     try:
-        section = status_section(state, store.load_runs(), links.issue, demo)
+        section = status_section(state, runs, links.issue, demo)
         publish_status(confluence, state, section, f"{now:%Y-%m-%d}", checkpoint)
-    except (AtlassianError, PageProblem) as error:
-        problems.append(str(error))
+    except AtlassianError as error:
+        problems.append((str(error), error.temporary))
+    except PageProblem as error:
+        problems.append((str(error), False))
     return problems
 
 

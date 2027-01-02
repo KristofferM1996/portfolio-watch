@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from portfolio_watch import account, cli
-from portfolio_watch.http import Response
+from portfolio_watch.http import NetworkError, Response
 
 ANSWERS = ["https://Example-Site.atlassian.net/jira/x", "me"]
 JIRA_KEY = "jira-secret-" + "a" * 40
@@ -129,3 +129,26 @@ def test_real_run_without_a_connection_stops_before_checking(vault, tmp_path):
     with pytest.raises(SystemExit, match="login"):
         cli.main(["--data", str(tmp_path), "run", "--real"])
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("answer", [NetworkError("gaierror"), Response(200, b"<html>")])
+def test_login_explains_a_site_that_does_not_answer(vault, answer):
+    def site(*request):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    with pytest.raises(SystemExit):
+        account.login(site, lambda _: "me", lambda _: JIRA_KEY, site="example-site")
+    assert vault == {}
+
+
+def test_login_asks_for_no_keys_when_the_email_is_empty(vault):
+    with pytest.raises(SystemExit, match="e-mail"):
+        account.login(Site(), lambda _: " ", lambda _: pytest.fail("asked"), site="example-site")
+
+
+@pytest.mark.parametrize("keys", [{"jira_project": 'PW" OR 1'}, {"confluence_space": "a&b"}])
+def test_login_refuses_keys_that_cannot_exist(vault, keys):
+    with pytest.raises(SystemExit, match="look like PW"):
+        account.login(Site(), lambda _: "me", lambda _: JIRA_KEY, site="example-site", **keys)

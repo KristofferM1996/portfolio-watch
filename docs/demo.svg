@@ -10,7 +10,7 @@
 <text x="28" y="159" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-01  Everything works</text>
 <text x="28" y="186" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-02  The page returns 404, and the answer from Jira is lost</text>
 <text x="28" y="213" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: agent-office/page/home: page answers with an error [open, 0 comments]</text>
-<text x="28" y="240" font-size="18" fill="#9FB4CC" xml:space="preserve">            waits for the next run: POST /rest/api/3/issue: no answer</text>
+<text x="28" y="240" font-size="18" fill="#9FB4CC" xml:space="preserve">            waits for the next run: agent-office/page/home: waiting to see if the issue exists</text>
 <text x="28" y="267" font-size="18" fill="#DCE6F2" xml:space="preserve">2030-01-03  Still 404, and Jira is down</text>
 <text x="28" y="294" font-size="18" fill="#FF9D97" xml:space="preserve">            DEMO-1: agent-office/page/home: page answers with an error [open, 0 comments]</text>
 <text x="28" y="321" font-size="18" fill="#9FB4CC" xml:space="preserve">            waits for the next run: POST /rest/api/3/search/jql: no answer</text>

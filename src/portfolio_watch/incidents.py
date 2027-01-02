@@ -7,8 +7,10 @@ still has to be told is kept in `pending`, in order, and stays there until it is
 from datetime import datetime
 
 from .checks import FAIL, OK, UNKNOWN
+from .config import slug
 
 KEEP_FIXED = 100  # DynamoDB takes at most 400 KB. The full history is in the run files
+KEEP_WAITING = 30  # comments that one issue can have waiting while Jira is down
 MONITOR = "monitor"  # the incident key for "Portfolio Watch cannot do its job"
 
 
@@ -18,6 +20,7 @@ FAILURES = {
     "page_http_error": "page answers with an error",
     "page_content_missing": "page has the wrong content",
     "ci_red": "tests are red",
+    "ci_stale": "tests have stopped running",
     "ci_missing": "repository or workflow not found",
     "monitor_blind": "Portfolio Watch cannot check",
 }
@@ -30,17 +33,15 @@ def empty_state() -> dict:
         "unknown_streaks": {},
         "runbooks": {},
         "status_page": {},
+        "last_run_id": None,
         "last_completed_at": None,
     }
-
-
-def slug(key: str) -> str:
-    return key.replace("/", "-")
 
 
 def forget_old(incidents: list[dict]) -> list[dict]:
     """Drop the oldest fixed incidents, but never one that Jira still has to hear about."""
     done = [n for n, i in enumerate(incidents) if i["resolved_at"] and not i["pending"]]
+    done.sort(key=lambda n: incidents[n]["resolved_at"])
     old = set(done[:-KEEP_FIXED])
     return [i for n, i in enumerate(incidents) if n not in old]
 
@@ -98,6 +99,10 @@ def _comment(incident: dict, name: str, text: str, runbook: str = "") -> None:
     incident["pending"].append(
         {"op": "comment", "ref": ref, "text": text, "runbook": runbook, "attempted_at": None}
     )
+    # If Jira is down for months, the newest comments say enough. One that may have arrived is kept.
+    waiting = [op for op in incident["pending"] if op["op"] == "comment" and not op["attempted_at"]]
+    for op in waiting[:-KEEP_WAITING]:
+        incident["pending"].remove(op)
 
 
 def _resolve(incident: dict, now: datetime, text: str) -> None:
@@ -116,7 +121,9 @@ def apply_results(state: dict, results: list[dict], now: datetime, unknown_limit
         elif signal["status"] == FAIL:
             incident["kind"], incident["detail"] = signal["kind"], signal["detail"]
             # At most one comment per day and failure type, however often we run.
-            note = f"{now:%Y-%m-%d}-{signal['kind']}"
+            today = f"{now:%Y-%m-%d}"
+            note = f"{today}-{signal['kind']}"
+            incident["noted"] = [n for n in incident["noted"] if n.startswith(today)]
             if note not in incident["noted"]:
                 incident["noted"].append(note)
                 what = FAILURES[signal["kind"]]

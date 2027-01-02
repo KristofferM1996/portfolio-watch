@@ -4,7 +4,8 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from .atlassian import Api, AtlassianError
-from .incidents import FAILURES, MONITOR, slug
+from .config import slug
+from .incidents import FAILURES, MONITOR
 
 # Jira's search index can lag behind by minutes. After a lost answer we wait this long
 # before an empty search result is taken as proof that the issue was never created.
@@ -16,6 +17,8 @@ def document(*paragraphs: str | tuple[str, str]) -> dict:
     content = []
     for paragraph in paragraphs:
         text, link = paragraph if isinstance(paragraph, tuple) else (paragraph, None)
+        if not text:
+            continue  # Jira refuses a whole issue with an empty text in it
         node = {"type": "text", "text": text}
         if link:
             node["marks"] = [{"type": "link", "attrs": {"href": link}}]
@@ -97,12 +100,10 @@ def _create(
         existing = [key for key in jira.find(check_label, only_open=True) if key not in known]
     if existing:
         incident["issue"] = existing[0]
+        # If our own state was lost, the issue is most likely made with a link like all the others.
+        incident["runbook_linked"] = op.get("linked", True)
         return True
 
-    # Write down that we are about to create it. If the answer is lost, or we crash,
-    # the next run knows that it has to search first.
-    op["attempted_at"] = now.isoformat()
-    checkpoint()
     # The failure may have changed since. That is told in a comment, after this.
     kind = op.get("kind", incident["kind"])
     title = FAILURES[kind]
@@ -110,6 +111,10 @@ def _create(
         title = f"{incident['key']}: {title}"
     links = _runbook(state, kind)
     address = [(incident["url"], incident["url"])] if incident["url"] else []
+    # Write down that we are about to create it. If the answer is lost, or we crash,
+    # the next run knows that it has to search first.
+    op["attempted_at"], op["linked"] = now.isoformat(), bool(links)
+    checkpoint()
     try:
         incident["issue"] = jira.create(
             title,
@@ -165,8 +170,11 @@ def _link_late_runbook(incident: dict, state: dict) -> None:
     incident["runbook_linked"] = True
 
 
-def deliver(jira: Jira, state: dict, now: datetime, checkpoint: Callable[[], None]) -> list[str]:
-    """Send everything that is pending. What fails stays pending. Returns what went wrong."""
+def deliver(
+    jira: Jira, state: dict, now: datetime, checkpoint: Callable[[], None]
+) -> list[tuple[str, bool]]:
+    """Send everything that is pending. What fails stays pending. Returns what went wrong, and if
+    it can be worth trying again in a moment."""
     problems = []
     for incident in state["incidents"]:
         if incident["issue"] and not incident["issue_deleted"]:
@@ -176,7 +184,8 @@ def deliver(jira: Jira, state: dict, now: datetime, checkpoint: Callable[[], Non
                 op = incident["pending"][0]
                 if op["op"] == "create":
                     if not _create(jira, state, incident, now, checkpoint):
-                        problems.append(f"{incident['id']}: waiting to see if the issue exists")
+                        text = f"{incident['key']}: waiting to see if the issue exists"
+                        problems.append((text, False))
                         break
                 elif op["op"] == "comment":
                     _comment(jira, state, incident, op, now, checkpoint)
@@ -191,7 +200,7 @@ def deliver(jira: Jira, state: dict, now: datetime, checkpoint: Callable[[], Non
                 incident["pending"] = []
                 checkpoint()
                 continue
-            problems.append(str(error))
+            problems.append((str(error), error.temporary))
             checkpoint()
             if error.down:
                 break

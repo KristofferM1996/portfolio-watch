@@ -22,6 +22,15 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
+      # A file that is overwritten or deleted by mistake can be brought back for 30 days.
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
 
   HistoryPolicy:
     Type: AWS::S3::BucketPolicy
@@ -60,6 +69,9 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       BillingMode: PAY_PER_REQUEST
+      # Any second of the last 35 days can be restored, also after the table is deleted.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: pk
           AttributeType: S
@@ -112,7 +124,7 @@ Resources:
       Handler: portfolio_watch.lambda_handler.handler
       Role: !GetAtt WatchRole.Arn
       MemorySize: 256
-      Timeout: 600 # shorter than the 20 minutes that the lock lasts
+      Timeout: 900 # the longest AWS allows, and shorter than the 20 minutes that the lock lasts
       LoggingConfig:
         LogGroup: !Ref Logs
       Environment:
@@ -152,6 +164,10 @@ Resources:
       Target:
         Arn: !GetAtt Watch.Arn
         RoleArn: !GetAtt ScheduleRole.Arn
+        # The normal setting is 185 attempts over a day.
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 3600
 
   Alerts:
     Type: AWS::SNS::Topic

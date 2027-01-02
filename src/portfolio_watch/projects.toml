@@ -2,13 +2,19 @@
 #
 # workflow      the GitHub Actions file whose latest finished run on `branch` must be green.
 #               "" means that the project has no tests on GitHub
-# must_contain  text that must be in the HTML, so an empty or wrong page is caught
+# must_contain  text that must be in the HTML, so an empty or wrong page is caught. Upper and
+#               lower case count as the same
 # check_assets  also request the page's own scripts and stylesheets. Used for pages that
 #               need JavaScript: their HTML looks fine even when the script is missing.
+# max_test_age_days
+#               only for a project whose tests run on a schedule: fail when the newest run is
+#               older than this. Without it, old tests are fine, and the status page shows their date
 
 [settings]
 owner = "KristofferM1996"
 retry_delays_seconds = [30, 90]
+# When Jira or Confluence does not answer, try once more in the same run.
+delivery_retry_seconds = [30]
 # If a page does not answer, these tell whether our own connection works. One answer is enough.
 control_urls = [
     "https://www.gstatic.com/generate_204",
@@ -78,7 +84,7 @@ workflow = "tests.yml"
 [[projects.pages]]
 id = "home"
 url = "https://hire-web-dbgxgxm4la-ew.a.run.app/"
-must_contain = "<title>Should you hire Kristoffer?</title>"
+must_contain = "<title>Should You Hire Kristoffer?</title>"
 check_assets = true
 # The Python service behind the page. It also says if it is set up to use Claude. No AI call is made.
 [[projects.pages]]

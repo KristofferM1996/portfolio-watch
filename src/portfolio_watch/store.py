@@ -2,6 +2,7 @@
 
 import json
 import os
+import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
@@ -33,17 +34,22 @@ class LocalStore:
     def __init__(self, folder: Path):
         self.folder = folder
         self._lock = folder / "lock"
+        self._owner = ""
 
     def acquire_lock(self, now: datetime) -> bool:
         self.folder.mkdir(parents=True, exist_ok=True)
-        for _ in range(2):
+        owner = uuid.uuid4().hex
+        for _ in range(3):
             try:
                 with self._lock.open("x", encoding="utf-8") as file:
-                    file.write(now.isoformat())
+                    file.write(f"{now.isoformat()} {owner}")
+                self._owner = owner
                 return True
             except FileExistsError:
                 try:
-                    taken_at = datetime.fromisoformat(self._lock.read_text(encoding="utf-8"))
+                    taken_at = datetime.fromisoformat(self._read_lock()[0])
+                except FileNotFoundError:
+                    continue  # the other run finished just now, so try once more
                 except ValueError:
                     return False  # another run is writing it right now
                 if now - taken_at < LOCK_LEASE:
@@ -51,14 +57,25 @@ class LocalStore:
                 self._lock.unlink(missing_ok=True)  # left behind by a crashed run
         return False
 
+    def _read_lock(self) -> tuple[str, str]:
+        taken_at, _, owner = self._lock.read_text(encoding="utf-8").partition(" ")
+        return taken_at, owner
+
     def release_lock(self) -> None:
-        self._lock.unlink(missing_ok=True)
+        """Only our own lock. If it expired, another run may have taken it."""
+        try:
+            mine = self._read_lock()[1] == self._owner
+        except FileNotFoundError:
+            return
+        if mine:
+            self._lock.unlink(missing_ok=True)
 
     def save_run(self, run: dict) -> None:
         write_json(self.folder / "runs" / f"{run['run_id']}.json", run)
 
     def load_runs(self, limit: int = RECENT_RUNS) -> list[dict]:
-        files = sorted((self.folder / "runs").glob("*.json"))[-limit:]
+        files = sorted((self.folder / "runs").glob("*.json"))
+        files = files[-limit:] if limit > 0 else []
         return [json.loads(file.read_text(encoding="utf-8")) for file in files]
 
     def load_state(self) -> dict:

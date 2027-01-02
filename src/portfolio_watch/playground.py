@@ -102,6 +102,7 @@ class Playground:
     def morning(self, broken: str, trouble: str) -> str:
         """`trouble`: "", "lost" (Jira saves it, but never answers), "jira" (down) or "offline"."""
         self._break(json.loads(broken))
+        self.atlassian.finish_indexing()
         self.web.offline = trouble == "offline"
         self.atlassian.down = {
             "jira": {"jira"},
@@ -129,6 +130,7 @@ class Playground:
         body = page["body"]["storage"]["value"] if page else ""
         start, end = managed_part(body) if body else (0, 0)
         incidents = self.store.load_state()["incidents"]
+        known = {i["issue"] for i in incidents}
         return json.dumps(
             {
                 "date": f"{today:%Y-%m-%d}",
@@ -138,6 +140,7 @@ class Playground:
                         "key": key,
                         "title": issue["summary"],
                         "done": issue["status"] == "done",
+                        "known": key in known or issue["status"] == "done",
                         "text": _text(issue["description"]),
                         "comments": [_text(c)[0] for c in issue["comments"]],
                     }

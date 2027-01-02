@@ -1,3 +1,4 @@
+import hashlib
 import re
 
 import pytest
@@ -6,10 +7,12 @@ from conftest import PAGE
 from portfolio_watch.confluence import (
     END,
     NOTES,
+    OUR_MACROS,
     RUNBOOKS,
     START,
     STATUS_TITLE,
     is_well_formed,
+    managed_part,
     visible_text,
 )
 from portfolio_watch.http import Response
@@ -167,3 +170,87 @@ def test_the_page_shows_first_what_matters(world):
     # One row per project, and each check keeps its own number of days
     assert "alpha OK tests 100%, 2 days DOWN home 50%, 2 days" in text
     assert "beta NOT CHECKED tests 100%, 1 day" in text
+
+
+@pytest.mark.parametrize(
+    "mine",
+    [
+        '<ac:image><ri:attachment ri:filename="x.png" /></ac:image>',
+        '<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[a < b]]>'
+        "</ac:plain-text-body></ac:structured-macro>",
+        '<ac:structured-macro ac:name="toc" />',
+    ],
+)
+def test_a_picture_or_a_macro_between_the_markers_is_kept(world, mine):
+    world.run()
+    world.atlassian.edit_page(
+        STATUS_TITLE, lambda b: b.replace("<h2>Projects", mine + "<h2>Projects")
+    )
+    world.run()
+    world.run()
+    assert body(world).count(mine) == 1
+    assert body(world).index(mine) > body(world).index(END)
+
+
+def test_a_changed_link_between_the_markers_is_kept(world):
+    world.run()
+    world.atlassian.edit_page(STATUS_TITLE, lambda b: b.replace(PAGE, "https://mine.test/"))
+    world.run()
+    assert "https://mine.test/" in body(world)
+
+
+def test_an_id_on_the_colour_is_not_mistaken_for_text(world):
+    world.run()
+    world.atlassian.edit_page(
+        STATUS_TITLE, lambda b: b.replace('ac:name="colour"', 'ac:local-id="3" ac:name="colour"')
+    )
+    world.run()
+    assert "Kept from" not in body(world)
+
+
+def test_a_page_from_the_first_version_is_recognised(world):
+    world.run()
+    section = body(world)[slice(*managed_part(body(world)))]
+    state = world.store.load_state()
+    state["status_page"]["known"] = [hashlib.sha256(visible_text(section).encode()).hexdigest()]
+    world.store.save_state(state)
+    world.run()
+    assert "Kept from" not in body(world)
+    assert world.store.load_state()["status_page"]["known"][0].startswith("2:")
+
+
+@pytest.mark.parametrize("trouble", ["no answer", "no markers"])
+def test_a_page_that_cannot_be_read_back_is_still_updated(world, trouble):
+    world.run()
+    original, updated = world.atlassian, []
+
+    def atlassian(method, url, headers, data):
+        answer = original(method, url, headers, data)
+        if updated and method == "GET" and "/pages/" in url:
+            if trouble == "no answer":
+                return Response(500)
+            return Response(200, answer.body.replace(b"portfolio-watch-", b"gone-"))
+        updated.extend([1] if method == "PUT" else [])
+        return answer
+
+    world.atlassian = atlassian
+    summary = world.run()
+    world.atlassian = original
+    assert summary.problems == []
+    assert world.run().problems == []
+    assert ", 3 days" in body(world) and "Kept from" not in body(world)
+
+
+def test_a_macro_with_its_own_names_does_not_stop_the_update(world):
+    mine = '<at:var at:name="x" /><p xml:lang="en">hi</p>'
+    world.run()
+    world.atlassian.edit_page(STATUS_TITLE, lambda b: b + mine)
+    assert world.run().problems == []
+    assert body(world).endswith(mine)
+
+
+def test_every_box_the_program_makes_is_known_as_its_own(world):
+    world.web.answers[PAGE] = Response(404)
+    world.run()
+    made = set(re.findall(r'<ac:structured-macro ac:name="([^"]+)"', body(world)))
+    assert made and made <= OUR_MACROS

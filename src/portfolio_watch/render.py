@@ -51,7 +51,9 @@ def _duration(incident: dict) -> str:
     hours = (end - start).total_seconds() / 3600
     if hours < 1:
         return "less than an hour"
-    return f"{hours / 24:.0f} days" if hours >= 48 else f"{hours:.0f} hours"
+    if hours >= 48:
+        return f"{hours / 24:.0f} days"
+    return f"{hours:.0f} {'hour' if round(hours) == 1 else 'hours'}"
 
 
 def _box(kind: str, text: str) -> str:
@@ -70,9 +72,15 @@ def _project_rows(results: list[dict], runs: list[dict]) -> list[list[str]]:
         kind, _, page = r["check_id"].removeprefix(f"{r['project']}/").partition("/")
         measured = escape(describe_uptime(*uptime(runs, r["check_id"])))
         name = _link(r["url"], page or kind)
-        cells[kind] += f"<p>{_badge(r['status'])} {name} {measured}</p>"
+        # Without this, a workflow that has stopped running would look fine forever.
+        tested = f", last run {escape(r['tested_at'][:10])}" if r.get("tested_at") else ""
+        cells[kind] += f"<p>{_badge(r['status'])} {name} {measured}{tested}</p>"
     return [
-        [f"<strong>{escape(project)}</strong>", cells["tests"] or "None on GitHub", cells["page"]]
+        [
+            f"<strong>{escape(project)}</strong>",
+            cells["tests"] or "None on GitHub",
+            cells["page"] or "No website",
+        ]
         for project, cells in rows.items()
     ]
 
@@ -87,7 +95,7 @@ def status_section(state: dict, runs: list[dict], issue_url, demo: bool = False)
     def issue(incident: dict) -> str:
         key = incident["issue"]
         if incident["issue_deleted"]:
-            return f"{key}, deleted in Jira"
+            return f"{escape(key)}, deleted in Jira"
         return _link(issue_url(key), key) if key else "not sent to Jira yet"
 
     parts = []
@@ -104,7 +112,8 @@ def status_section(state: dict, runs: list[dict], issue_url, demo: bool = False)
         "If this is more than a day old, Portfolio Watch has stopped.</p>"
     )
     ongoing = [i for i in state["incidents"] if not i["resolved_at"]]
-    fixed = [i for i in state["incidents"] if i["resolved_at"]][-10:]
+    fixed = [i for i in state["incidents"] if i["resolved_at"]]
+    fixed = sorted(fixed, key=lambda i: i["resolved_at"])[-10:]
     parts.append("<h2>Open incidents</h2>")
     if ongoing:
         rows = [
