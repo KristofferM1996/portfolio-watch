@@ -36,6 +36,8 @@ class World:
                 Project("alpha", "tests.yml", pages=(Page("home", PAGE, "Welcome"),)),
                 Project("beta", "tests.yml"),
             ),
+            # One attempt, so that a test can look at what is left for the next run.
+            delivery_retry_seconds=(),
         )
         self.web = FakeWeb(self.config)
         self.atlassian = FakeAtlassian()

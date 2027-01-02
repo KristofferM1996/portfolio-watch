@@ -19,19 +19,19 @@ running in the browser with a stand-in for Jira and Confluence.
 - **It runs for real.** Every morning on AWS, against real websites, Jira and Confluence.
 - **It is safe to leave alone.** No duplicate issues, no lost results and no overwritten notes, also
   when Jira or Confluence is down.
-- **Anyone can try it.** The demo and all 145 tests run without accounts or keys.
+- **Anyone can try it.** The demo and all 212 tests run without accounts or keys.
 
 ## What it looks like
 
 **Microsoft Fabric** shows the history. This picture has 30 made-up days, because
-[the real report](docs/fabric-report.png) has only one day of data so far.
+[the real report](docs/fabric-report.png) has only one day of data, and the 15 checks I had then.
 
 ![Fabric report with demo data](docs/fabric-report-demo.png)
 
 <table>
 <tr><th width="50%">Confluence, updated after every run</th><th width="50%">Jira, one issue per failure</th></tr>
 <tr>
-<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the newest web pages were added. It now shows 24 checks.</td>
+<td valign="top"><img src="docs/confluence-status.png" alt="Status page in Confluence with 15 of 15 checks OK"><br><br>Taken before the newest web pages were added. There are 24 checks now.</td>
 <td valign="top"><img src="docs/jira-issue.png" alt="An issue in Jira with the error, the address and a link to a runbook"><br><br>From a trial with a page that does not exist. The program opened the issue, and closed it when the page was back.</td>
 </tr>
 </table>
@@ -65,7 +65,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 
 portfolio-watch demo            # one failure from start to closed issue, with made-up data
-portfolio-watch check           # check the real sites, save nothing
+portfolio-watch check           # check the real sites, save nothing. Exit code 1 if one is down
 portfolio-watch run             # real checks, fake Jira and Confluence, saved in data/
 portfolio-watch heartbeat       # exit code 1 if no run has completed for 26 hours
 python scripts/build_demo.py --serve   # the web page, on your own PC
@@ -83,11 +83,11 @@ report, move the history to a new account, and delete everything again.
 
 | Choice | Why |
 |---|---|
-| **Save first, then tell others** | If Jira or Confluence is down, the result is kept and sent in the next run. |
+| **Save first, then tell others** | If Jira or Confluence is down, the result is kept and sent in the next run. A result saved right before a crash is found again too. |
 | **"Down" is not "could not check"** | A 404 is an answer. A rate limit or a dead connection says nothing about the project, and never opens an issue about it. |
 | **Try again before complaining** | A short outage is checked again after 30 and 90 seconds. |
 | **Silence sets off the alarm** | It does not matter why the monitoring stopped. No completed run for 26 hours gives an e-mail. |
-| **My own text is never overwritten** | The program owns only the part of the page between two markers. |
+| **What I write is never overwritten** | The program owns only the part of the page between two markers. Text, links or pictures I put there are moved below. |
 | **Smallest possible access** | A test fails if the AWS role allows more, or less, than the code uses. |
 | **AWS SAM** | Made for small Lambda systems, and one command deletes almost everything. |
 
@@ -113,8 +113,9 @@ is fixed and tested.
 - Three automatic runs in one night show that the schedule works, not that it is stable over months.
 - The history is one day old. The report with failures in it uses made-up data.
 - The notebook in Fabric has to be started by hand. Nothing runs there now.
-- React pages are checked for their HTML, scripts and stylesheets. Nothing opens them in a browser,
-  so an error inside the JavaScript is not found.
-- Only the first megabyte of a page is read.
+- React pages are checked for their HTML, scripts and stylesheets, and that those files are not empty
+  or a web page. Nothing opens them in a browser, so an error inside the JavaScript is not found.
+- Only the first megabyte of a page is read. If the text is missing from that part, the page counts as
+  not checked.
 
 The code was written with AI coding agents. I decide what to build, review it and test it. [MIT licence](LICENSE).

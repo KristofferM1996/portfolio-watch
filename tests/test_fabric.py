@@ -1,10 +1,14 @@
 """The tables behind the report must say the same as the status page and the Jira issues."""
 
 import importlib.util
+import io
 import json
 import random
+import sys
+import urllib.error
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -142,3 +146,77 @@ def test_demo_data_is_made_up_marked_and_kept_apart(tmp_path):
 
 def test_the_report_uses_the_same_words_as_jira():
     assert fabric.FAILURES | {"monitor_blind": FAILURES["monitor_blind"]} == FAILURES
+
+
+def test_fabric_problems_are_explained(monkeypatch):
+    api = load("api")
+    monkeypatch.setattr(api.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit, match="Azure CLI"):
+        api.Fabric()
+
+    client = object.__new__(api.Fabric)
+    client._token = "secret"
+    seen = []
+
+    def broken(request, timeout):
+        seen.append(request)
+        raise urllib.error.HTTPError(request.full_url, 502, "", {}, io.BytesIO(b"<html>"))
+
+    monkeypatch.setattr(api.urllib.request, "urlopen", broken)
+    with pytest.raises(api.FabricError, match="HTTP 502"):
+        client.call("GET", "/workspaces")
+    assert "Authorization" not in seen[0].headers
+
+
+def test_work_that_never_ends_is_given_up(monkeypatch):
+    api = load("api")
+    clock = [0.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(api.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    client = object.__new__(api.Fabric)
+    headers = {"Location": "https://x.test/", "Retry-After": "Wed, 21 Oct 2030 07:28:00 GMT"}
+    monkeypatch.setattr(client, "_send", lambda *request: (202, headers, {"status": "Running"}))
+    with pytest.raises(api.FabricError, match="30 minutes"):
+        client.call("POST", "/items")
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_the_old_key_works_until_fabric_has_the_new_one(monkeypatch, works):
+    events = []
+    monkeypatch.setitem(sys.modules, "api", load("api"))
+    connect = load("connect")
+
+    class Fabric:
+        def find(self, path, name):
+            url = "https://b.s3.eu-west-1.amazonaws.com"
+            return {"id": "7", "connectionDetails": {"path": url}}
+
+        def call(self, method, path, body):
+            assert "connectionDetails" not in body
+            events.append(f"{method} {path}")
+            if not works:
+                raise connect.FabricError("no")
+
+    iam = SimpleNamespace(
+        list_access_keys=lambda UserName: {"AccessKeyMetadata": [{"AccessKeyId": "old"}]},
+        create_access_key=lambda UserName: {
+            "AccessKey": {"AccessKeyId": "new", "SecretAccessKey": "s"}
+        },
+        delete_access_key=lambda UserName, AccessKeyId: events.append(f"delete {AccessKeyId}"),
+    )
+    monkeypatch.setattr(connect, "Fabric", Fabric)
+    monkeypatch.setattr(
+        connect.aws, "session", lambda region: SimpleNamespace(client=lambda n: iam)
+    )
+    outputs = {"FabricUser": "u", "Bucket": "b"}
+    monkeypatch.setattr(connect.aws, "deployed_outputs", lambda session, stack: outputs)
+    monkeypatch.setattr(connect.time, "sleep", lambda s: None)
+    monkeypatch.setattr("builtins.input", lambda text: "")
+    monkeypatch.setattr(sys, "argv", ["connect.py"])
+    if works:
+        connect.main()
+        assert events == ["PATCH /connections/7", "delete old"]
+    else:
+        with pytest.raises(SystemExit):
+            connect.main()
+        assert events[-1] == "delete new" and "delete old" not in events

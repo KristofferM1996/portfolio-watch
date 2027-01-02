@@ -53,6 +53,8 @@ def handler(event, context, http=send, sleep=time.sleep) -> dict:
     for result in summary.results:
         if result["status"] != "ok":
             print(f"{result['status']} {result['check_id']} {result['kind']} {result['detail']}")
+        elif result["first_problem"]:
+            print(f"ok {result['check_id']} after {result['first_problem']}")
     for problem in summary.problems:
         print(f"PROBLEM {problem}")
     if summary.started:

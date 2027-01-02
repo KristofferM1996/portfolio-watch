@@ -6,10 +6,13 @@
 Needs a Fabric capacity, `az login`, `aws login`, and the connection from connect.py.
 """
 
+import argparse
 import json
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))  # also when it is started with python -m
 
 from api import CONNECTION, WORKSPACE, Fabric
 from demo_history import demo_runs
@@ -35,13 +38,13 @@ def lakehouse(fabric: Fabric, workspace: str, name: str) -> dict:
     raise SystemExit("The lakehouse did not become ready")
 
 
-def shortcut(fabric: Fabric, workspace: str, lake: str) -> None:
+def shortcut(fabric: Fabric, workspace: str, lake: str, region: str, stack_name: str) -> None:
     connection = fabric.find("/connections", CONNECTION)
     if connection is None:
         raise SystemExit("Run connect.py first")
-    bucket = aws.deployed_outputs(aws.session())["Bucket"]
+    bucket = aws.deployed_outputs(aws.session(region), stack_name)["Bucket"]
     target = {
-        "location": f"https://{bucket}.s3.{aws.REGION}.amazonaws.com",
+        "location": f"https://{bucket}.s3.{region}.amazonaws.com",
         "subpath": "/runs",
         "connectionId": connection["id"],
     }
@@ -83,13 +86,18 @@ def notebook_parts(workspace: str, lake: dict, demo: bool) -> dict:
 
 
 def main() -> None:
-    demo = "--demo" in sys.argv
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--demo", action="store_true", help="a separate report, made-up data")
+    parser.add_argument("--region", default=aws.REGION)
+    parser.add_argument("--stack-name", default=aws.STACK)
+    args = parser.parse_args()
+    demo = args.demo
     suffix = " DEMO" if demo else ""
     fabric = Fabric()
     workspace = fabric.workspace()
     lake = lakehouse(fabric, workspace, "portfolio_watch_demo" if demo else "portfolio_watch")
     if not demo:
-        shortcut(fabric, workspace, lake["id"])
+        shortcut(fabric, workspace, lake["id"], args.region, args.stack_name)
         print("The history in S3 is visible in the lakehouse")
 
     notebook = fabric.item(

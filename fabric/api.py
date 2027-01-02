@@ -12,6 +12,7 @@ import urllib.request
 ROOT = "https://api.fabric.microsoft.com/v1"
 WORKSPACE = "Portfolio Watch"
 CONNECTION = "portfolio-watch-history"
+LONGEST_WAIT = 30 * 60  # seconds
 
 
 class FabricError(Exception):
@@ -25,7 +26,10 @@ def encode(content: str | dict) -> str:
 
 class Fabric:
     def __init__(self):
-        command = [shutil.which("az"), "account", "get-access-token", "--query", "accessToken"]
+        program = shutil.which("az")
+        if program is None:
+            raise SystemExit("Install the Azure CLI first, and log in with az login")
+        command = [program, "account", "get-access-token", "--query", "accessToken"]
         command += ["--resource", "https://api.fabric.microsoft.com", "-o", "tsv"]
         answer = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
         if answer.returncode:
@@ -38,9 +42,11 @@ class Fabric:
         status, headers, data = self._send(method, url, body)
         if status != 202 or not headers.get("Location"):
             return data
-        follow, seconds = headers["Location"], int(headers.get("Retry-After", 5))
-        while True:
-            time.sleep(min(seconds, 10))
+        follow, seconds = headers["Location"], headers.get("Retry-After", "")
+        seconds = min(int(seconds), 10) if seconds.isdigit() else 5  # it can also be a date
+        give_up = time.monotonic() + LONGEST_WAIT
+        while time.monotonic() < give_up:
+            time.sleep(seconds)
             _, headers, data = self._send("GET", follow, None)
             state = data.get("status")
             if state in ("Succeeded", "Completed"):
@@ -49,13 +55,14 @@ class Fabric:
                 return data
             if state in ("Failed", "Cancelled", "Deduped"):
                 raise FabricError(json.dumps(data.get("error") or data.get("failureReason")))
+        raise FabricError(f"Fabric was not done after {LONGEST_WAIT // 60} minutes")
 
     def _send(self, method: str, url: str, body: dict | None):
         if not url.startswith("https://"):
             raise ValueError("only https is allowed")
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(url, data=data, method=method)  # noqa: S310
-        request.add_header("Authorization", f"Bearer {self._token}")
+        request.add_unredirected_header("Authorization", f"Bearer {self._token}")
         request.add_header("Content-Type", "application/json")
         try:
             with urllib.request.urlopen(request, timeout=100) as answer:  # noqa: S310
@@ -63,7 +70,10 @@ class Fabric:
                 return answer.status, answer.headers, json.loads(text) if text.strip() else {}
         except urllib.error.HTTPError as error:
             # Only Fabric's own message. The request can hold a key and is never printed.
-            reply = json.loads(error.read() or b"{}")
+            try:
+                reply = json.loads(error.read() or b"{}")
+            except ValueError:  # a web page from something in front of Fabric
+                raise FabricError(f"HTTP {error.code}, without an explanation") from None
             details = "; ".join(d.get("message", "") for d in reply.get("moreDetails", []))
             message = (
                 f"HTTP {error.code} {reply.get('errorCode')}: {reply.get('message')} {details}"
@@ -92,7 +102,10 @@ class Fabric:
         if found.get("capacityId") not in [c["id"] for c in running]:
             self.call("POST", f"/workspaces/{found['id']}/assignToCapacity", capacity)
             path = f"/workspaces/{found['id']}"
+            give_up = time.monotonic() + LONGEST_WAIT
             while self.call("GET", path).get("capacityAssignmentProgress") == "InProgress":
+                if time.monotonic() > give_up:
+                    raise FabricError("The workspace did not get its capacity")
                 time.sleep(3)
         return found["id"]
 

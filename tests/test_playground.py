@@ -1,5 +1,5 @@
+import importlib.util
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -62,11 +62,24 @@ def test_the_browser_version_keeps_the_order():
         assert list(pool.map(str, [3, 1, 2])) == ["3", "1", "2"]
 
 
-def test_the_web_page_lists_the_same_checks_as_the_program(watch):
-    script = (Path(__file__).parents[1] / "site" / "app.js").read_text(encoding="utf-8")
-    table = re.search(r"const PROJECTS = \{(.*?)\n\};", script, re.S)[1]
-    rows = re.findall(r"'([\w-]+)': \[([^\]]*)\]", table)
+def test_two_lost_answers_in_a_row_give_one_issue(watch):
+    first = morning(watch, PAGE, trouble="lost")
+    assert not first["issues"][0]["known"]
+    down = morning(watch, PAGE, trouble="jira")
+    assert not down["issues"][0]["known"]
+    morning(watch, PAGE, trouble="lost")
+    last = morning(watch, PAGE)
+    assert (len(last["issues"]), last["waiting"]) == (1, 0)
+    assert last["issues"][0]["known"]
+    assert morning(watch)["issues"][0]["done"]
+
+
+def test_the_web_page_gets_its_buttons_from_the_program(watch):
+    source = Path(__file__).parents[1] / "scripts" / "build_demo.py"
+    spec = importlib.util.spec_from_file_location("build_demo", source)
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
     shown = [
-        f"{project}/{check}" for project, found in rows for check in re.findall(r"'([^']+)'", found)
+        f"{project}/{check}" for project, found in build.project_checks().items() for check in found
     ]
     assert sorted(shown) == sorted(c["id"] for c in json.loads(watch.checks()))

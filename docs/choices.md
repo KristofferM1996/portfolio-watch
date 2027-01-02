@@ -27,14 +27,24 @@ closes an issue about a project. If a check fails like this two runs in a row, t
 about the monitoring itself. If a page does not answer, two unrelated sites decide which it is.
 
 **Short outages.** Whatever is not OK is checked again after 30 and 90 seconds. Red tests are not,
-because they do not fix themselves.
+because they do not fix themselves. Jira and Confluence get a second attempt after 30 seconds. An
+issue is never created twice because of that: the program searches first, and waits if it is unsure.
+
+**Old tests.** Green tests can be old because nothing has changed, and that is fine. The status page
+shows the date of the newest run. For a project with tests on a schedule, `max_test_age_days` turns
+a run that is too old into a failure.
 
 **Results first.** The result is saved before Jira and Confluence are contacted. What they did not
-receive is kept in order and sent in the next run.
+receive is kept in order and sent in the next run. The state remembers the last run it has handled,
+so a result that was saved right before a crash is handled first in the next run.
 
 **My own text is safe.** The program only replaces what is between two markers on the status page.
-If I write between them, my version is moved below. If a marker is damaged, the page is left alone.
+If I write, or change a link or a picture, between them, my version is moved below. If a marker is damaged, the page is left alone.
 Runbooks are created once and never changed.
+
+**An issue I close stays closed.** If I close an issue while the failure is still there, I have
+decided something, so the program does not open it again. It goes on with one comment a day, and the
+status page still shows the failure.
 
 **A 404 is not always a deleted issue.** If I delete an issue, the program respects that and makes no
 new one. But Jira also answers 404 when the whole site is closed, so the program asks for the project

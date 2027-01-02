@@ -11,4 +11,7 @@ python.runPython("import sys; sys.path.insert(0, '/app')\nfrom portfolio_watch.p
 const morning = trouble => JSON.parse(python.runPython(`watch.morning('["fpl-assistant/page/home"]', '${trouble}')`));
 const first = morning('lost'), second = morning('');
 if (first.waiting !== 1 || second.waiting !== 0 || second.issues.length !== 1) throw new Error('The demo gives the wrong answer');
+python.runPython("watch = Playground('/again')");
+const twice = [morning('lost'), morning('lost'), morning('')].at(-1);
+if (twice.waiting !== 0 || twice.issues.length !== 1) throw new Error('Two lost answers in a row give the wrong answer');
 console.log('The demo works: one failure, a lost answer and one issue');

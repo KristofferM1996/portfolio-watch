@@ -9,6 +9,7 @@ import functools
 import hashlib
 import http.server
 import io
+import json
 import shutil
 import sys
 import tarfile
@@ -18,6 +19,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "_site"
+sys.path.insert(0, str(ROOT / "src"))
+
+from portfolio_watch.config import DEFAULT_CONFIG, load_config  # noqa: E402
+
 PYODIDE = "https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz"
 # The same checksum that npm uses. Another file than the one I tested stops the build.
 SHA512 = "74Wq1kXOC+CCEzAfxuRAO701nAcCMLjf8NrwvWpu8S41dVMXwXmLQ05dYB+F4e46AdnGo0oq7YHSVUpHsoarLQ=="
@@ -33,15 +38,29 @@ def get_python() -> None:
         data = answer.read()
     if base64.b64encode(hashlib.sha512(data).digest()).decode() != SHA512:
         raise SystemExit("Pyodide does not have the expected checksum")
-    folder.mkdir(parents=True)
+    # Under another name until it is complete. Half a folder must not look finished next time.
+    unpacked = OUT / "pyodide.part"
+    shutil.rmtree(unpacked, ignore_errors=True)
+    unpacked.mkdir(parents=True)
     with tarfile.open(fileobj=io.BytesIO(data)) as package:
         for name in NEEDED:
-            (folder / name).write_bytes(package.extractfile(f"package/{name}").read())
+            (unpacked / name).write_bytes(package.extractfile(f"package/{name}").read())
+    unpacked.rename(folder)
+
+
+def project_checks() -> dict[str, list[str]]:
+    """What the page shows as buttons: the tests first, then the pages."""
+    found = {}
+    for project in load_config(DEFAULT_CONFIG).projects:
+        checks = [check.removeprefix(f"{project.name}/") for check in project.check_ids()]
+        found[project.name] = sorted(checks, key=lambda check: check != "tests")
+    return found
 
 
 def build() -> None:
     get_python()
     shutil.copytree(ROOT / "site", OUT, dirs_exist_ok=True)
+    (OUT / "checks.json").write_text(json.dumps(project_checks()), encoding="utf-8")
     source = ROOT / "src"
     with zipfile.ZipFile(OUT / "portfolio_watch.zip", "w", zipfile.ZIP_DEFLATED) as package:
         for file in sorted((source / "portfolio_watch").rglob("*")):

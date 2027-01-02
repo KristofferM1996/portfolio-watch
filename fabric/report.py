@@ -28,7 +28,8 @@ MEASURES = {
         "Open now": ('CALCULATE(COUNTROWS(Incident), Incident[status] = "Open") + 0', "0"),
         "Time to fix": (
             "VAR hours = AVERAGE(Incident[hours_to_fix]) "
-            'RETURN IF(ISBLANK(hours), "None yet", FORMAT(hours, "0") & " hours")',
+            'RETURN IF(ISBLANK(hours), "None yet", FORMAT(hours, "0") '
+            '& IF(ROUND(hours, 0) = 1, " hour", " hours"))',
             "",
         ),
     },

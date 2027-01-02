@@ -15,6 +15,8 @@ MAX_BYTES = 1_000_000
 class Response:
     status: int
     body: bytes = b""
+    url: str = ""  # where the answer came from, after redirects
+    cut: bool = False  # there was more than we read
 
     @property
     def text(self) -> str:
@@ -28,6 +30,21 @@ class NetworkError(Exception):
 Transport = Callable[[str, str, dict[str, str], bytes | None], Response]
 
 
+class SafeRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to https, and only when we are reading. urllib would turn a
+    redirected POST into a GET, and a change that was never made would look like a success."""
+
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        if request.get_method() not in ("GET", "HEAD"):
+            return None  # the redirect itself becomes the answer
+        if not newurl.startswith("https://"):
+            raise urllib.error.URLError(ConnectionError("sent on to an address without https"))
+        return super().redirect_request(request, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(SafeRedirects)
+
+
 def send(method: str, url: str, headers: dict[str, str], body: bytes | None = None) -> Response:
     if not url.startswith("https://"):
         raise ValueError("only https is allowed")
@@ -37,8 +54,9 @@ def send(method: str, url: str, headers: dict[str, str], body: bytes | None = No
         # Unredirected: a key must never follow a redirect to another host.
         request.add_unredirected_header(name, value)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as answer:  # noqa: S310
-            return Response(answer.status, answer.read(MAX_BYTES))
+        with _opener.open(request, timeout=TIMEOUT_SECONDS) as answer:
+            body = answer.read(MAX_BYTES + 1)
+            return Response(answer.status, body[:MAX_BYTES], answer.url, len(body) > MAX_BYTES)
     except urllib.error.HTTPError as error:
         with error:
             return Response(error.code)

@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 import pytest
 from conftest import PAGE
@@ -70,7 +71,7 @@ def test_one_control_site_being_down_does_not_hide_a_broken_page(world):
         (Response(401), "unknown", "github_unavailable"),
         (Response(403), "unknown", "github_unavailable"),
         (Response(500), "unknown", "github_unavailable"),
-        (Response(200, b"not json"), "unknown", "check_crashed"),
+        (Response(200, b"not json"), "unknown", "github_unavailable"),
         (NetworkError("timeout"), "unknown", "github_unavailable"),
     ],
 )
@@ -174,3 +175,83 @@ workflow = ""
     )
     with pytest.raises(ValueError, match="nothing to check"):
         load_config(tmp_path / "bad.toml")
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        b'<script src = "a.js"></script>',
+        b"<script src='a.js' defer></script>",
+        b"<SCRIPT SRC=a.js></SCRIPT>",
+        b'<script type="module" src="a.js?v=1"></script>',
+        b'<base href="/app/"><link rel="modulepreload" href="a.js">',
+    ],
+)
+def test_every_way_to_write_a_script_is_found(world, html):
+    config, web = react_page(b"<title>App</title>" + html)
+    web.answers["/app/a.js"] = Response(404)
+    page = results(world, config=config, web=web)["app/page/home"]
+    assert page.detail == "/app/a.js returned HTTP 404"
+
+
+def test_a_script_in_a_comment_is_not_asked_for(world):
+    config, web = react_page(
+        b'<title>App</title><!-- <script src="old.js"></script> --><script src="a.js"></script>'
+    )
+    assert results(world, config=config, web=web)["app/page/home"].status == "ok"
+    assert not any("old.js" in url for url in web.calls)
+
+
+@pytest.mark.parametrize(
+    ("body", "detail"),
+    [
+        (b"  ", "/app/a.js is empty"),
+        (b"\n<!DOCTYPE html><html>", "/app/a.js is a web page, not a script or stylesheet"),
+    ],
+)
+def test_a_script_with_the_wrong_content_is_broken(world, body, detail):
+    config, web = react_page(b'<title>App</title><script src="a.js"></script>')
+    web.answers["https://site.test/app/a.js"] = Response(200, body)
+    assert results(world, config=config, web=web)["app/page/home"].detail == detail
+
+
+def test_scripts_are_looked_for_where_a_redirect_ended(world):
+    config, web = react_page(b"")
+    html = b'<title>App</title><script src="a.js"></script>'
+    web.answers["https://site.test/app/"] = Response(200, html, url="https://site.test/new/")
+    assert results(world, config=config, web=web)["app/page/home"].status == "ok"
+    assert "https://site.test/new/a.js" in web.calls
+
+
+def test_upper_and_lower_case_in_the_title_do_not_matter(world):
+    world.web.answers[PAGE] = Response(200, b"WELCOME")
+    assert results(world)["alpha/page/home"].status == "ok"
+
+
+def test_text_missing_from_a_page_that_was_cut_is_not_a_failure(world):
+    world.web.answers[PAGE] = Response(200, b"the first part", cut=True)
+    page = results(world)["alpha/page/home"]
+    assert (page.status, page.kind) == ("unknown", "too_large")
+
+
+def test_the_reason_for_a_second_attempt_is_kept(world):
+    world.web.queue[PAGE] = [Response(503), NetworkError("timeout")]
+    page = results(world)["alpha/page/home"]
+    assert (page.status, page.first_problem) == ("ok", "HTTP 503")
+
+
+def test_a_bug_in_a_check_is_not_tried_again(world):
+    world.web.answers[PAGE] = RuntimeError("bug")
+    assert results(world)["alpha/page/home"].attempts == 1
+
+
+@pytest.mark.parametrize(("limit", "status"), [(0, "ok"), (7, "ok"), (6, "fail")])
+def test_old_green_tests_fail_only_when_a_limit_is_set(world, limit, status):
+    tested = (world.now - timedelta(days=6, hours=12)).isoformat()
+    run = f'{{"event":"push","conclusion":"success","html_url":"x","updated_at":"{tested}"}}'
+    config = Config("me", (), (Project("old", "tests.yml", max_test_age_days=limit),))
+    web = FakeWeb(config)
+    web.answers["/old/actions/"] = Response(200, f'{{"workflow_runs":[{run}]}}'.encode())
+    (result,) = run_checks(build_checks(config, web, now=world.now), ())
+    assert (result.status, result.tested_at) == (status, tested)
+    assert result.kind == ("ci_stale" if status == "fail" else "")

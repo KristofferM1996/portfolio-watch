@@ -44,14 +44,43 @@ class PageProblem(Exception):
     """The page is not in a state where we can update it without risking someone's text."""
 
 
+COLOUR = re.compile(r'<ac:parameter\b[^>]*\bac:name="colour"[^>]*>[^<]*</ac:parameter>')
+CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.S)
+TAG = re.compile(r"<([\w:-]+)([^>]*)>")
+ATTRIBUTE = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+# What a person can add or change without changing a word: links, pictures, mentions.
+MEANING = {"href", "src", "ri:filename", "ri:value", "ri:content-title", "ri:account-id"}
+# The editor can swap one kind of box for another, so the kinds we use ourselves do not count.
+OUR_MACROS = {"status", "anchor", "tip", "note", "info", "warning", "panel"}
+
+
 def visible_text(storage: str) -> str:
     # The colour of a status badge is not text, and the editor moves it when a page is saved.
-    storage = re.sub(r'<ac:parameter ac:name="colour">[^<]*</ac:parameter>', "", storage)
+    storage = COLOUR.sub("", storage)
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", storage)).split())
 
 
+def written(storage: str) -> str:
+    """The text, and everything else that a person would miss if it was gone."""
+    storage = CDATA.sub(lambda m: html.escape(m[1]), storage)
+    marks = []
+    for tag, attributes in TAG.findall(storage):
+        for name, double, single in ATTRIBUTE.findall(attributes):
+            value = html.unescape(double or single)
+            macro = tag == "ac:structured-macro" and name == "ac:name" and value not in OUR_MACROS
+            if macro or name in MEANING:
+                marks.append(f"{name}={value}")
+    return "\n".join([visible_text(storage), *marks]).strip()
+
+
 def fingerprint(storage: str) -> str:
-    return hashlib.sha256(visible_text(storage).encode()).hexdigest()
+    return "2:" + hashlib.sha256(written(storage).encode()).hexdigest()
+
+
+def is_ours(storage: str, known: list[str]) -> bool:
+    # The first version only looked at the text, and its fingerprints have no number in front.
+    first_version = hashlib.sha256(visible_text(storage).encode()).hexdigest()
+    return fingerprint(storage) in known or first_version in known
 
 
 def is_well_formed(storage: str) -> bool:
@@ -59,8 +88,11 @@ def is_well_formed(storage: str) -> bool:
     plain = re.sub(
         r"&(\w+);", lambda m: m[0] if m[1] in keep else html.escape(html.unescape(m[0])), storage
     )
+    # The names in front of a colon are Confluence's own, and a person's macro can bring new ones.
+    found = {"ac", "ri", *re.findall(r"[<\s/]([A-Za-z_][\w.-]*):[A-Za-z_]", plain)}
+    names = " ".join(f'xmlns:{name}="{name}"' for name in sorted(found - {"xml", "xmlns"}))
     try:
-        ET.fromstring(f'<x xmlns:ac="ac" xmlns:ri="ri">{plain}</x>')  # noqa: S314
+        ET.fromstring(f"<x {names}>{plain}</x>")  # noqa: S314
     except ET.ParseError:
         return False
     return True
@@ -86,7 +118,7 @@ def merge(body: str, section: str, known: list[str], today: str) -> str:
         start, end = place
         current, after = body[start:end], body[end:]
         kept = ""
-        if visible_text(current) and fingerprint(current) not in known:
+        if written(current) and not is_ours(current, known):
             kept = f"<h2>Kept from a manual edit, {today}</h2>{current}"
         marker_end = _marker_pattern(END).match(after).end()
         merged = body[:start] + section + after[:marker_end] + kept + after[marker_end:]
@@ -191,10 +223,16 @@ def publish_status(
             if error.status != 409 or attempt:
                 raise
     memory["id"] = str(page["id"])
+    checkpoint()
     # Confluence may tidy up what we sent, so remember the text it actually stored. If the
     # version is not ours, a person has already edited the page and the text is not ours either.
-    stored = confluence.get(memory["id"])
-    if stored and stored["version"]["number"] == version:
-        start, end = managed_part(stored["body"]["storage"]["value"])
-        memory["known"] = [fingerprint(stored["body"]["storage"]["value"][start:end])]
-    checkpoint()
+    # The page is already updated, so if this fails we only keep the fingerprint of what we sent.
+    try:
+        stored = confluence.get(memory["id"])
+        body = stored["body"]["storage"]["value"] if stored else ""
+        place = managed_part(body)
+    except (AtlassianError, PageProblem):
+        return
+    if place and stored["version"]["number"] == version:
+        memory["known"] = [fingerprint(body[slice(*place)])]
+        checkpoint()

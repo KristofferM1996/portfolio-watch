@@ -20,8 +20,8 @@ form{display:grid;gap:18px}
 .check{font:inherit;font-weight:600;font-size:13px;line-height:1;display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;border:1.5px solid transparent;background:var(--green-bg);color:var(--green);cursor:pointer;position:relative}
 .check::after{content:"";position:absolute;inset:-4px -2px}
 .check svg{width:11px;height:11px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.check[aria-pressed=true]{background:var(--red);color:#fff}
-.check:hover{border-color:currentColor}.check[aria-pressed=true]:hover{border-color:var(--ink)}
+.check.broken{background:var(--red);color:#fff}
+.check:hover{border-color:currentColor}.check.broken:hover{border-color:var(--ink)}
 fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 legend{font-weight:600;padding:0;margin-bottom:8px;font-size:17px}
 label{display:block;cursor:pointer}
@@ -31,7 +31,8 @@ label:hover span{border-color:var(--ink)}
 label input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 #run{min-height:52px;border:0;border-radius:8px;background:#f2a65a;color:var(--ink);font:inherit;font-weight:700;font-size:17px;cursor:pointer;margin-top:16px;padding:0 24px;min-width:240px}
 #run:hover{background:#f7b46f}#run:disabled{background:#33435c;color:#dce6f2;cursor:default}
-#run:focus-visible{outline-color:#fff}
+#run:focus-visible,#reset:focus-visible{outline-color:#fff}
+#reset{min-height:44px;margin:12px 0 0 12px;padding:0 12px;border:0;background:none;color:#fff;font:inherit;text-decoration:underline;cursor:pointer}
 :focus-visible,label input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
 #outcome{display:grid;gap:20px}
 #outcome>#verdict{background:var(--ink);border-color:var(--ink);color:#fff;padding:22px 24px}
@@ -66,6 +67,6 @@ h3{font-size:14px;margin:0 0 8px;color:var(--soft);font-weight:600}
 footer{padding-block:20px 48px;color:#3d4f68;font-size:15px}
 footer p{max-width:84ch;margin:0 0 8px}
 @keyframes in{from{opacity:0;transform:translateY(-14px)}}
-@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}#outcome{display:contents}#verdict{order:-1;scroll-margin-top:12px}#run{width:100%}}
+@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}#outcome{display:contents}#verdict{order:-1;scroll-margin-top:12px}#run{width:100%}#reset{margin:8px 0 0}}
 @media(max-width:480px){form,#outcome>section,#status{padding:16px}#projects li{min-height:40px}.check{padding:0 8px}.board>div{padding:8px}#page th,#page td{padding:5px 7px}#page{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}

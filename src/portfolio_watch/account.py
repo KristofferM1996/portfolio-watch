@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, field, fields
 
 from .atlassian import Api, AtlassianError
 from .confluence import Confluence
-from .http import Transport
+from .http import NetworkError, Transport
 from .jira import Jira
 from .run import Links
 
@@ -106,16 +106,29 @@ def login(
     jira_project: str = "PW",
     confluence_space: str = "PW",
 ) -> Account:
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]+", jira_project, re.ASCII):
+        raise SystemExit("The Jira key must look like PW")
+    if not re.fullmatch(r"~?[A-Za-z0-9]+", confluence_space, re.ASCII):
+        raise SystemExit("The Confluence space key must look like PW")
     site = clean_site(site or ask("Site (name.atlassian.net): "))
     # The id is public information about the site, so no key is needed to look it up.
-    answer = http("GET", f"https://{site}/_edge/tenant_info", {}, None)
+    try:
+        answer = http("GET", f"https://{site}/_edge/tenant_info", {}, None)
+    except NetworkError:
+        raise SystemExit("The site did not answer. Check the name and the connection") from None
     if answer.status != 200:
         raise SystemExit("There is no Atlassian site with that name")
+    try:
+        cloud_id = json.loads(answer.body)["cloudId"]
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit("The site gave an answer that could not be read") from None
     email = ask("E-mail of your Atlassian account: ").strip()
+    if not email:
+        raise SystemExit("The e-mail was left empty. Nothing was saved")
     jira_token = _ask_key(ask_secret, "Jira")
     account = Account(
         site=site,
-        cloud_id=json.loads(answer.body)["cloudId"],
+        cloud_id=cloud_id,
         email=email,
         jira_project=jira_project,
         confluence_space=confluence_space,

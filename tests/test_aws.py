@@ -81,7 +81,11 @@ def test_one_failure_from_start_to_closed_issue_with_aws_storage(world, cloud):
     world.web.answers.clear()
     world.run(store=new_store())
     assert next(iter(world.issues.values()))["status"] == "done"
-    assert len(new_store().load_runs()) == 3
+    runs = new_store().load_runs()
+    assert [r["run_id"] for r in runs] == sorted(r["run_id"] for r in runs)
+    assert len(runs) == 3
+    assert new_store().load_runs(1) == runs[-1:]
+    assert new_store().load_runs(0) == []
 
 
 def test_only_one_run_at_a_time_and_a_crashed_run_does_not_block_forever(world, cloud):
@@ -122,15 +126,21 @@ def test_keys_are_encrypted_and_can_be_deleted(cloud):
 
 def test_command_copies_keys_without_showing_them(cloud, monkeypatch, capsys):
     monkeypatch.setattr(cli.account, "load", lambda: ACCOUNT)
-    monkeypatch.setattr(aws, "session", boto3.Session)
+    monkeypatch.setattr(aws, "session", lambda region: boto3.Session(region_name=region))
     good = "ghp_" + "K" * 36
-    pasted = iter(["", "some other text", good])
+    pasted = iter(["", "some other text", good, "", "-"])
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(pasted))
     assert cli.main(["aws-keys"]) == 0
     assert aws.load_keys(boto3.client("ssm")) == (ACCOUNT, None)
     assert cli.main(["aws-keys"]) == 0
     assert aws.load_keys(boto3.client("ssm")) == (ACCOUNT, good)
+    assert cli.main(["aws-keys"]) == 0
+    assert aws.load_keys(boto3.client("ssm")) == (ACCOUNT, good)
+    assert cli.main(["aws-keys"]) == 0
+    assert aws.load_keys(boto3.client("ssm")) == (ACCOUNT, None)
     output = capsys.readouterr().out
+    told = [line.split("GitHub token: ")[1] for line in output.splitlines() if "token: " in line]
+    assert told == ["no", "yes, the new one", "yes, the one from before", "no"]
     assert "not a GitHub token (15 characters)" in output
     assert "KEY" not in output and "KKK" not in output and "some other" not in output
 
@@ -225,6 +235,22 @@ def test_silence_sets_off_the_alarm(template):
     names = {m["Name"] for m in sent["Metrics"]}
     assert {metric["MetricName"], failed["MetricName"]} == names
     assert metric["Namespace"] == failed["Namespace"] == sent["Namespace"]
+
+
+def test_history_can_be_brought_back(template):
+    resources = template["Resources"]
+    assert resources["History"]["Properties"]["VersioningConfiguration"]["Status"] == "Enabled"
+    recovery = resources["State"]["Properties"]["PointInTimeRecoverySpecification"]
+    assert recovery["PointInTimeRecoveryEnabled"] is True
+
+
+def test_region_and_stack_can_be_chosen(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(aws, "session", lambda region: asked.append(region))
+    monkeypatch.setattr(aws, "deployed_store", lambda session, stack: asked.append(stack))
+    monkeypatch.setattr(aws, "copy_history", lambda source, target: 0)
+    cli.main(["aws-export", "--region", "eu-north-1", "--stack-name", "mine", str(tmp_path)])
+    assert asked == ["eu-north-1", "mine"]
 
 
 def test_template_is_valid_and_fits_the_code(template):

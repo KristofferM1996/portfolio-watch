@@ -29,6 +29,7 @@ def run_demo(config: Config, store: Store) -> None:
     now = datetime(2030, 1, 1, 6, 0, tzinfo=UTC)
     print("DEMO DATA. Nothing below was measured. The dates are made up.\n")
     for text, event in DAYS:
+        fake.finish_indexing()
         fake.down = {"jira"} if event == "jira down" else set()
         if event == "lost":
             web.answers[project.pages[0].url] = Response(404)

@@ -3,8 +3,10 @@
 boto3 clients are passed in. Lambda already has boto3, so nothing is bundled with the code.
 """
 
+import contextlib
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, fields
 from datetime import datetime
 
@@ -69,10 +71,12 @@ class AwsStore:
             Bucket=self._bucket, Prefix="runs/"
         )
         keys = sorted(item["Key"] for page in pages for item in page.get("Contents", []))
-        return [
-            json.loads(self._s3.get_object(Bucket=self._bucket, Key=key)["Body"].read())
-            for key in keys[-limit:]
-        ]
+
+        def read(key: str) -> dict:
+            return json.loads(self._s3.get_object(Bucket=self._bucket, Key=key)["Body"].read())
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return list(pool.map(read, keys[-limit:] if limit > 0 else []))
 
     def load_state(self) -> dict:
         answer = self._dynamodb.get_item(
@@ -102,6 +106,11 @@ def load_keys(ssm) -> tuple[Account, str | None]:
     return Account(**{f.name: values[f.name] for f in fields(Account)}), values.get("github_token")
 
 
+def delete_github_token(ssm) -> None:
+    with contextlib.suppress(ssm.exceptions.ParameterNotFound):
+        ssm.delete_parameter(Name=f"{KEYS}/github_token")
+
+
 def delete_keys(ssm) -> int:
     pages = ssm.get_paginator("get_parameters_by_path").paginate(Path=KEYS)
     names = [p["Name"] for page in pages for p in page["Parameters"]]
@@ -121,19 +130,19 @@ def copy_history(source: Store, target: Store) -> int:
     return len(runs)
 
 
-def session():
+def session(region: str = REGION):
     try:
         import boto3
     except ImportError:
         raise SystemExit('Install the AWS library first: pip install -e ".[aws]"') from None
-    return boto3.Session(region_name=REGION)
+    return boto3.Session(region_name=region)
 
 
-def deployed_outputs(aws) -> dict[str, str]:
-    stack = aws.client("cloudformation").describe_stacks(StackName=STACK)["Stacks"][0]
+def deployed_outputs(aws, stack_name: str = STACK) -> dict[str, str]:
+    stack = aws.client("cloudformation").describe_stacks(StackName=stack_name)["Stacks"][0]
     return {o["OutputKey"]: o["OutputValue"] for o in stack["Outputs"]}
 
 
-def deployed_store(aws) -> AwsStore:
-    outputs = deployed_outputs(aws)
+def deployed_store(aws, stack_name: str = STACK) -> AwsStore:
+    outputs = deployed_outputs(aws, stack_name)
     return AwsStore(aws.client("s3"), aws.client("dynamodb"), outputs["Bucket"], outputs["Table"])

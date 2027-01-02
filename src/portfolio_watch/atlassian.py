@@ -13,6 +13,7 @@ class AtlassianError(Exception):
         super().__init__(message)
         self.status = status
         self.uncertain = status is None or status >= 500
+        self.temporary = self.uncertain or status == 429
         self.down = self.uncertain or status in (401, 403, 429)
 
 

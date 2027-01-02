@@ -16,6 +16,7 @@ FAILURES = {  # the same words as in the Jira issues. A test keeps the two lists
     "page_http_error": "page answers with an error",
     "page_content_missing": "page has the wrong content",
     "ci_red": "tests are red",
+    "ci_stale": "tests have stopped running",
     "ci_missing": "repository or workflow not found",
 }
 

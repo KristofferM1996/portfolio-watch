@@ -45,13 +45,18 @@ portfolio-watch aws-export FOLDER      # all runs and the current state, as JSON
 portfolio-watch aws-import FOLDER      # into a new, empty installation
 ```
 
-To delete everything, export first if you want to keep the history. Then:
+All the `aws-` commands take `--region` and `--stack-name`, if yours are different from the ones above.
+
+To delete everything, export first if you want to keep the history. Then open the bucket in the S3
+console and choose Empty. The name is in the output of `sam deploy`. Older versions of the files are
+kept for 30 days, and `aws s3 rm` does not remove those. Then:
 
 ```
-aws s3 rm s3://BUCKET --recursive      # the name is in the output of sam deploy
 sam delete --stack-name portfolio-watch --region eu-west-1
 portfolio-watch aws-delete-keys
 ```
+
+AWS keeps a free backup of the deleted table for 35 days.
 
 `--resolve-s3` also made a stack called `aws-sam-cli-managed-default` for the uploaded code. Delete it
 in the same way if nothing else uses it.
@@ -68,7 +73,7 @@ about an hour. On 1 January 2027 it cost 4.71 NOK per hour in Norway East, plus 
 ```
 az login
 aws login --region eu-west-1
-python fabric/connect.py        # gives Fabric a key that can only read the history
+python fabric/connect.py        # gives Fabric a key that can only read the history, or a new one
 python fabric/deploy.py         # builds everything, and can be run again
 python fabric/deploy.py --demo  # a separate report with made-up data
 ```

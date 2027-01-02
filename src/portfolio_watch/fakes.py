@@ -27,6 +27,11 @@ class FakeAtlassian:
         self.before_put: Callable[[], None] | None = None  # a person saving at the same time
         self.calls: list[tuple[str, str]] = []
 
+    def finish_indexing(self) -> None:
+        """Jira's search is minutes behind, not days. By the next morning it knows every issue."""
+        for issue in self.issues.values():
+            issue.pop("unindexed", None)
+
     # What a test, or the demo, looks at
     @property
     def issues(self) -> dict:
@@ -191,5 +196,7 @@ class FakeWeb:
         for project in self.config.projects:
             for page in project.pages:
                 if url == page.url:
-                    return Response(200, f'{page.must_contain}<script src="./app.js">'.encode())
+                    return Response(
+                        200, f'<script src="./app.js"></script>{page.must_contain}'.encode()
+                    )
         return Response(200, b"ok")
